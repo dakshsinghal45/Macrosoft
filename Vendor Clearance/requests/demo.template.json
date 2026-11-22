@@ -1,0 +1,13 @@
+{
+  "request_id": "DEMO-1",
+  "vendors": [
+    {"vendor_id": "V-201", "name": "<COMPANY A name as on its GST record>", "gstin": "<GSTIN A>",
+     "directors": ["<a director of A>"], "email": "teammate-a@outbox.test",
+     "bank_account": "123456789012", "ifsc": "HDFC0001234"},
+    {"vendor_id": "V-202", "name": "Delhivery Ltd", "gstin": "<GSTIN B: a real GSTIN of a DIFFERENT company>",
+     "directors": ["A Person"], "email": "teammate-b@outbox.test"},
+    {"vendor_id": "V-203", "name": "<COMPANY C name>", "gstin": "<GSTIN C: also put in data/vendor_master.json>",
+     "directors": ["A Person"], "email": "teammate-c@outbox.test"},
+    {"vendor_id": "V-204", "name": "Quick Movers", "gstin": "06AAACD1234E1Z0", "email": "teammate-a@outbox.test"}
+  ]
+}

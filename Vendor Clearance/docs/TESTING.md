@@ -1,0 +1,43 @@
+# What the tests prove, and what was checked live
+
+The rules allow mock data only in tests. This page states exactly which test data is real, which is
+built from documentation, and which is synthetic, so nobody mistakes a passing test for a live check.
+
+## Live checks (real APIs, 22 Nov 2026)
+
+| What | Result | Saved as |
+|---|---|---|
+| KnowYourGST lookup of a real GSTIN (32AAAGM0289C1ZS) | Record found. Two fields are not in the docs: `status_code`, `adress.city` | `tests/fixtures/knowyourgst_live_sample.json` |
+| KnowYourGST lookup of a made-up GSTIN (valid check digit) | `status_code: 0`, "Invalid GST Number or GSTN servers are not responding" | `tests/fixtures/knowyourgst_live_notfound.json` |
+| Crustdata news search | `start_date` returned 0 news; news-only works; results have no date; links are Google redirects | `tests/fixtures/crustdata_live_news_search.json` |
+| Crustdata article fetch | Follows Google redirects; full HTML; JSON-LD `datePublished` present | `tests/fixtures/crustdata_live_fetch_trimmed.json` (trimmed, real text) |
+| Crustdata search with forum rants about a real founder | Results are labelled `web`, so they are ignored as evidence | `tests/fixtures/search_forum_rant.json` |
+| **Full pipeline, `main.py run`**: Delhivery Limited, 06AAPCS9575E1ZR, 2 directors | **CLEARED**, Rs 11.00, 19 s, all facts cited | `requests/sample.json` (V-101) |
+
+## How the offline tests fake the APIs
+
+| Source | Fake used in tests | Matches live? |
+|---|---|---|
+| GST (KnowYourGST, the shipped `gst_provider`) | `kyg_body()` in `tests/test_pipeline.py`, built in the exact shape of the live response. Not-found returns the real captured body | Yes: same keys, flags and not-found body as live |
+| Company registry (CIN) | Cashfree-shaped responses | **Documentation only.** No live CIN source is configured (`cin_provider = "none"`), so live runs report CANNOT_VERIFY for a submitted CIN |
+| News search | Results without a date, like live | Yes |
+| Article fetch | HTML pages dated by JSON-LD, like live | Yes |
+| RazorpayX | A stateful fake of contacts and fund accounts | **Documentation only.** Not called live; the default payout provider is the outbox |
+
+## Not bypasses
+
+These tests change state on purpose, to prove the real code survives failure:
+- `KeyboardInterrupt` raised inside a step simulates a kill.
+- `claimed_at = 0` simulates an expired lease after a worker dies.
+- Editing a payload after approval simulates tampering.
+- Lowering the cost limit, or changing the config hash, proves limits and policy changes take effect.
+
+No test changes the verdict logic, the parsers or the caller. The shipped `config.toml` is loaded as it
+is; tests only redirect file paths to a temporary folder and set fake keys.
+
+## Data a live run must not rely on
+
+- `requests/vendor_master.sample.json` is sample data. Every duplicate and lookalike reason based on it
+  says "SAMPLE vendor master". Load the client's real master before a judged run.
+- `crustdata_credit_inr` (Rs 1) and `gstin_lookup` (Rs 9) are configured prices, not invoices. The ledger
+  measures how many calls a job makes; these prices turn that into rupees.
