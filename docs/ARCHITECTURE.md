@@ -6,6 +6,8 @@ Vendor Clearance Agent. Drawn from the code: `main.py`, `vc/`, `config.toml`.
 
 ```mermaid
 flowchart TB
+    DOCS["GST certificate,<br/>cancelled cheque"] --> READ["vc/documents.py<br/>Claude copies the text"]
+    READ -->|"person checks<br/>every field"| REQ
     REQ["Request JSON<br/>vendor or vendors[]"] --> CLI
 
     subgraph CLI["main.py (CLI)"]
@@ -86,19 +88,21 @@ flowchart TB
 
 ## 2. One vendor job
 
+News screening, payouts and CIN lookup are drawn because the code exists, but they are off in the shipped `config.toml`.
+
 ```mermaid
 flowchart TD
     A["1 Intake: row complete?<br/>GSTIN check digit, PAN, CIN format"] -->|malformed ID| R1["REJECTED<br/>no API spend"]
     A -->|ID missing| U1["UNKNOWN"]
     A --> B["2 Duplicates: GSTIN, CIN, bank account<br/>vs vendor master and other jobs"]
-    B -->|hit| H1["HOLD"]
+    B -->|"hit, or known vendor<br/>with a new bank account"| H1["HOLD"]
     B -->|no master file| U2["UNKNOWN"]
     B --> C["3 GST lookup (live)"]
     C -->|not found| F1["FAIL"]
     C -->|outage or bad key| U3["UNKNOWN"]
     C --> D["4 CIN lookup<br/>only if CIN submitted"]
     D --> E["5 Checks: legal name, GST status,<br/>PAN consistency, CIN link and status"]
-    E -->|trade-name-only match| H2["HOLD"]
+    E -->|"trade-name-only match,<br/>or cheque name differs"| H2["HOLD"]
     E --> G["6 Lookalikes: similar name,<br/>different GSTIN and PAN"]
     G -->|hit| H3["HOLD"]
     G --> S["7 Screening: directors or proprietor,<br/>news sources only, dated passage"]

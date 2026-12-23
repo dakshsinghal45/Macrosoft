@@ -1,5 +1,7 @@
 # Ethics and financial feasibility
 
+> Written for the ContextCon 05 hackathon (November 2026) and kept for reference. The current scope is in [../PRD.md](../PRD.md): Claude now reads documents, and news screening and payouts are off unless turned on in `config.toml`.
+
 Finals: Ethics 25 points, Financial feasibility 25 points. Presenter: C.
 Every claim below points to the code that enforces it, so a judge can check it.
 The "Known gaps" are stated on purpose: say them before a judge finds them.

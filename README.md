@@ -1,16 +1,31 @@
-# Vendor Clearance Agent (ContextCon 05, Trust and Compliance track)
+# Vendor Clearance
 
-Architecture diagrams (system, per-vendor flow, approvals, kill and restart): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-Finals demo script, live-fix cheat sheet and fallbacks: [docs/DEMO.md](docs/DEMO.md)
-Ethics answers and financial feasibility (unit economics from the cost ledger): [docs/ETHICS_FINANCE.md](docs/ETHICS_FINANCE.md)
-Input and output formats, and how to swap in the organizer's kickoff kit by config: [docs/IO_FORMAT.md](docs/IO_FORMAT.md)
-What the tests prove and what was checked against live APIs: [docs/TESTING.md](docs/TESTING.md)
+Checks a new vendor before the first payment. Upload a GST certificate and a cancelled cheque, confirm the details, and get CLEARED, REJECTED, HELD FOR REVIEW or CANNOT VERIFY, with the source of every fact. A person approves before anything happens.
 
-## The job and who pays for it today
-A 3PL must clear every new carrier and vendor before money moves: prove the business is real and active, check that the submitted details match the registry, check for duplicates and lookalikes, and screen directors. Today this is done by procurement and compliance teams or outsourced KYB and background-check firms, paid per vendor checked.
+Built for small contractors and manufacturers. Team Shopfloor, Claude Builder Club @ BITS Pilani. It extends our ContextCon 05 hackathon project (November 2026).
+
+- Product requirements: [docs/PRD.md](docs/PRD.md)
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Input and output formats: [docs/IO_FORMAT.md](docs/IO_FORMAT.md)
+- What the tests prove and what was checked live: [docs/TESTING.md](docs/TESTING.md)
+- Hackathon demo script and ethics and finance notes: [docs/contextcon/](docs/contextcon/)
+
+## Where Claude fits in
+Claude reads the documents and copies the text into the form (`vc/documents.py`). It does not decide anything. A person confirms every field, and fixed rules in `vc/steps/` and `config.toml` give the verdict, so the same evidence always gives the same answer. Unreadable fields are left blank, and misread GSTINs are caught by their check digit.
+
+Documents are sent to the Claude API for reading and are not saved by this app. Get the vendor's permission first.
+
+**Status:** tested against a fake API only. Not yet run on real documents.
+
+## In scope and out of scope
+| | |
+|---|---|
+| On | GSTIN format, live GST status, legal name, name on the cheque, changed bank account, duplicates, lookalikes, approval, audit trail |
+| Built but off in `config.toml` | News screening (`[screening].enabled`), payout setup (`[payout].enabled`), CIN lookup (`cin_provider`) |
+| Not built | Payments, proof of bank account ownership, logins, mobile app |
 
 ## Input
-A JSON request with one vendor (`vendor`) or many (`vendors`); the field mapping is config (`[io.input]`, see docs/IO_FORMAT.md). Each vendor: `vendor_id`, `name`, `gstin`, optional `pan`, `cin`, `directors` (names, or `{"name", "din"}` objects), `city`, `bank_account`, `email`. See `requests/sample.json`.
+A JSON request with one vendor (`vendor`) or many (`vendors`); the field mapping is config (`[io.input]`, see docs/IO_FORMAT.md). Each vendor: `vendor_id`, `name`, `gstin`, optional `pan`, `cin`, `directors` (names, or `{"name", "din"}` objects), `city`, `bank_account`, `account_holder` (name on the cheque), `ifsc`, `email`. See `requests/sample.json`.
 
 ## Finished result
 Per vendor: CLEARED, REJECTED, HELD_FOR_REVIEW or CANNOT_VERIFY (labels set in `config.toml [verdict].labels`, to be mapped to the organizer schema). Every reason links to evidence: source, record id, exact JSON path that resolves in the saved raw response, record date and how that date was established, retrieval time. Comparisons cite both sides (request field and registry or vendor-master field). Irreversible actions wait for an authorised reviewer and run exactly once.
@@ -20,9 +35,11 @@ Per vendor: CLEARED, REJECTED, HELD_FOR_REVIEW or CANNOT_VERIFY (labels set in `
 - The legal name decides identity. A match on the trade name alone goes to review, never clears.
 - PAN vs GSTIN is reported as input consistency only. Independent PAN proof needs a registry PAN.
 - Company registry (CIN) checks apply when a CIN is submitted; proprietorships are identified from the GST constitution and the proprietor is screened by the registry name.
+- The account holder's name is compared with the GST legal name. A different name, or a match on the trade name only, is held for a person and never rejected. A bank account without a name is CANNOT_VERIFY. A match is not proof of ownership.
+- A known vendor (same GSTIN) with a different bank account is held, and the reason says to confirm on a known phone number.
 - Every required check (`config.toml [verdict].required`) must PASS or be NA. A missing check is CANNOT_VERIFY.
 - Precedence for mixed outcomes: FAIL (REJECTED) over HOLD over UNKNOWN. All reasons stay visible.
-- Screening: only news sources count; forum and social results are ignored and counted. Adverse news is linked to the vendor only when it also contains a second identifier: the company name, the person's DIN or the vendor's city (`[screening].second_identifiers`). A linked hit is held for review with the fetched dated passage. A name-only hit is a possible namesake and follows `[screening].namesake_outcome` (default `UNKNOWN`, i.e. CANNOT_VERIFY for a person to confirm). Directors over the cap are reported as not screened.
+- Screening (off by default): only news sources count; forum and social results are ignored and counted. Adverse news is linked to the vendor only when it also contains a second identifier: the company name, the person's DIN or the vendor's city (`[screening].second_identifiers`). A linked hit is held for review with the fetched dated passage. A name-only hit is a possible namesake and follows `[screening].namesake_outcome` (default `UNKNOWN`, i.e. CANNOT_VERIFY for a person to confirm). Directors over the cap are reported as not screened.
 - Duplicates: GSTIN, CIN or bank account in the vendor master or another job is held. Same PAN with a different GSTIN is a related registration (branch), not a duplicate. A missing vendor master is CANNOT_VERIFY.
 
 ## Pass mark
@@ -48,9 +65,10 @@ Localhost only: it has no login, so it refuses any other address and any request
 ## How to run
 ```
 pip3 install -r requirements.txt
-cp .env.example .env    # then fill GST_API_KEY and CRUSTDATA_API_KEY; every command loads it
+cp .env.example .env    # then fill GST_API_KEY and ANTHROPIC_API_KEY; every command loads it
 mkdir -p data
 cp requests/vendor_master.sample.json data/vendor_master.json   # until the client's master is loaded
+python3 main.py read --gst-certificate cert.pdf --cheque cheque.jpg   # Claude fills data/requests/from-documents.json
 python3 main.py run requests/sample.json
 python3 main.py pending                                   # shows key and payload hash
 python3 main.py approve <key> --by daksh --hash <hash>    # reviewer must be listed in config
@@ -71,6 +89,7 @@ Every progress line is also written to `data/logs/run.log` (timestamp and proces
 |---|---|
 | `main.py` | CLI: one function per command |
 | `config.toml` | Every rule and limit. Its hash is the policy version stored on each job |
+| `vc/documents.py` | Reads GST certificates and cheques with Claude |
 | `vc/intake.py` | Validates the request, normalises identifiers once, binds job ids to the payload |
 | `vc/pipeline.py` | Runs the 9 steps in order; each step runs once per job and is replayed after a kill |
 | `vc/steps/` | One module per step: `input_check`, `duplicate`, `registry` (GST, CIN), `checks`, `lookalike`, `screening`, `verdict`, `propose` |
@@ -119,7 +138,8 @@ PAN, bank account, IFSC, phone and Aadhaar are masked in every report, evidence 
 - Only reviewers listed in `config.toml` can approve, and they must quote the payload hash they reviewed. (A CLI name is not strong identity; a production system would bind approval to authenticated users.)
 
 ## Known limits
-- No language model is used. The verdict comes from fixed rules in `vc/steps/` and `config.toml`, so the same evidence always gives the same answer.
+- When a person accepts a changed bank account, the vendor master must be updated by hand. There is no command for it yet.
+- The cost ledger does not include document reading: it happens before a job exists.
 - The payout action defaults to the outbox provider. RazorpayX test mode is built and tested against a fake; confirm its endpoints with one real test-mode call (`[payout].provider = "razorpayx"`, `rzp_test_` keys) before demoing it.
 - KnowYourGST was verified with two live calls on 22 Nov (a real GSTIN and a made-up one); both responses are test fixtures. Its not-found answer, "Invalid GST Number or GSTN servers are not responding", is ambiguous. A control lookup of a known-good GSTIN (`[sources.knowyourgst].control_gstin`) decides: if the control succeeds the vendor's GSTIN is REJECTED as not registered, citing both responses; otherwise it is CANNOT_VERIFY. This costs one extra call, only for that error.
 - Screening matches the person's name as written in the request or registry (Latin script). A Hindi article that names them only in Devanagari is not matched.

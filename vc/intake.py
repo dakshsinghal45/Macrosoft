@@ -28,6 +28,8 @@ def normalise_vendor(raw):
     ba = raw.get("bank_account")
     v["bank_account"] = clean_id(ba)
     v["ifsc"] = clean_id(raw.get("ifsc"))
+    if raw.get("account_holder"):
+        v["account_holder"] = str(raw["account_holder"]).strip()      # only when supplied, so older job ids stay stable
     v["directors"], dins, dir_problems = normalise_directors(raw.get("directors"))
     problems += dir_problems
     if dins:

@@ -155,6 +155,7 @@ def env(tmp_path, monkeypatch):
     # company-registry (CIN) source, so CIN logic is tested on the documented Cashfree response shape.
     assert cfg["sources"]["kyb"]["gst_provider"] == "knowyourgst"
     cfg["sources"]["kyb"].update(cin_provider="cashfree")
+    cfg["screening"]["enabled"] = cfg["payout"]["enabled"] = True     # off in the shipped config, still tested
     json.dump([{"vendor_id": "V-OLD-1", "name": "Shree Ram Roadways Pvt Ltd", "gstin": "XXOLD", "bank_account": "111"}],
               open(tmp_path / "vm.json", "w"))
     http = FakeHTTP()
@@ -179,6 +180,8 @@ def env(tmp_path, monkeypatch):
 
 def V(**kw):
     base = {"vendor_id": "V1", "email": "ops@teammate.test"}
+    if kw.get("bank_account"):
+        base["account_holder"] = kw.get("name")                       # a cheque in the vendor's own name
     return {**base, **kw}
 
 

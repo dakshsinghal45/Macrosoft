@@ -1,5 +1,7 @@
 # Finals demo script
 
+> Written for the ContextCon 05 hackathon (November 2026) and kept for reference. The current scope is in [../PRD.md](../PRD.md): Claude now reads documents, and news screening and payouts are off unless turned on in `config.toml`.
+
 Slot: 12 minutes = **3 min demo (includes the kill)** + 5 min live fix + 2 min questions + 2 min changeover.
 Driver: C runs the demo and the questions. A types the commands. B watches the output and points at sources.
 

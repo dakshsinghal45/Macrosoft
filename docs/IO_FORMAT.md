@@ -22,7 +22,7 @@ Paths are dot-separated keys into nested JSON: `"tax.gst_number"` means `{"tax":
     {"vendor_id": "V-101", "name": "Delhivery Limited", "gstin": "06AAPCS9575E1ZR",
      "pan": "AAPCS9575E", "cin": "L63090DL2011PLC221234",
      "directors": ["Sahil Barua", {"name": "Kiran Testdirector", "din": "01234567"}],
-     "city": "Gurugram", "bank_account": "123456789012", "ifsc": "HDFC0001234",
+     "city": "Gurugram", "bank_account": "123456789012", "account_holder": "Delhivery Limited", "ifsc": "HDFC0001234",
      "email": "teammate-a@outbox.test"}
   ]
 }
@@ -37,7 +37,9 @@ Paths are dot-separated keys into nested JSON: `"tax.gst_number"` means `{"tax":
 | `pan`, `cin` | optional | A CIN with no live company registry source → CANNOT_VERIFY |
 | `directors` | optional | Names, or `{name, din}` objects; the DIN is a second identifier in screening |
 | `city` | optional | A second identifier in screening (the GST address city is also used) |
-| `bank_account` + `ifsc` | optional | Both are needed to propose the payout action |
+| `bank_account` | optional | Compared with the vendor master. Needs `account_holder` |
+| `account_holder` | with `bank_account` | Name on the cheque, compared with the GST legal name. Missing → CANNOT_VERIFY |
+| `ifsc` | optional | Needed with the bank account only if payouts are turned on |
 | `email` | optional | Where the onboarding or rejection email goes (outbox only) |
 
 ## Our output format (the default)

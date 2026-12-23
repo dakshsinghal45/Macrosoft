@@ -26,7 +26,7 @@ name_match_reject = 0.60          # below this = mismatch; between the two = can
 lookalike_threshold = 0.85        # vendor master names this similar with different IDs = lookalike
 
 [screening]
-enabled = true
+enabled = false                   # news screening of directors: built, but outside the current scope (docs/PRD.md)
 adverse_terms = ["fraud", "arrested", "scam", "cheating", "money laundering", "raid", "default", "insolvency", "FIR", "chargesheet"]
 max_directors = 8                 # directors beyond this are reported as NOT screened, never silently skipped
 news_lookback_days = 730
@@ -72,6 +72,16 @@ cin_path = "/cin"
 client_id_env = "CASHFREE_CLIENT_ID"
 client_secret_env = "CASHFREE_CLIENT_SECRET"
 
+[claude]
+# Reads GST certificates and cancelled cheques into the form (vc/documents.py). It never decides a verdict.
+base_url = "https://api.anthropic.com"
+api_version = "2026-10-21"
+api_key_env = "ANTHROPIC_API_KEY"
+model = "claude-haiku-5-5"
+max_tokens = 4096
+timeout_seconds = 60
+max_file_mb = 7                   # the API accepts 10 MB per image after base64, which adds a third
+
 [sources.crustdata]
 base_url = "https://api.crustdata.com"
 api_version = "2025-11-01"
@@ -87,7 +97,7 @@ lease_seconds = 60                         # an EXECUTING action is resumed only
 
 [payout]
 # Adding a cleared vendor's bank account for payouts (an irreversible action; needs approval).
-enabled = true
+enabled = false                            # payouts: built, but outside the current scope (docs/PRD.md)
 # "outbox" = no money system touched, request written to data/outbox for a teammate (default)
 # "razorpayx" = RazorpayX TEST MODE; a key id not starting with rzp_test_ is refused
 provider = "outbox"
@@ -114,7 +124,7 @@ log_file = "data/logs/run.log"         # every progress line, timestamped, survi
 # Public verdict labels. Map to the organizer's output schema once the kickoff kit confirms it.
 labels = { CLEARED = "CLEARED", REJECTED = "REJECTED", CANNOT_VERIFY = "CANNOT_VERIFY", HOLD = "HELD_FOR_REVIEW" }
 # Checks that must PASS (or be NA) for CLEARED. UNKNOWN on any gives CANNOT_VERIFY.
-required = ["input", "duplicate", "gst_found", "gst_active", "legal_name", "pan_consistency", "cin_link", "cin_status", "lookalike", "screening"]
+required = ["input", "duplicate", "gst_found", "gst_active", "legal_name", "bank_name", "pan_consistency", "cin_link", "cin_status", "lookalike", "screening"]
 # Precedence for mixed outcomes: a confirmed FAIL rejects; HOLD beats UNKNOWN; all reasons stay visible.
 precedence = ["FAIL", "HOLD", "UNKNOWN"]
 
@@ -143,6 +153,7 @@ director_name = "name"             #   key holding the name inside each director
 director_din = "din"               #   key holding the DIN inside each director object
 city = "city"
 bank_account = "bank_account"
+account_holder = "account_holder"  # name printed on the cheque
 ifsc = "ifsc"
 email = "email"
 

@@ -1,6 +1,7 @@
 """Vendor Clearance Agent CLI.
 
   python3 main.py run requests/sample.json      persist the batch, then clear every vendor in it
+  python3 main.py read --gst-certificate F --cheque F   Claude fills a request file for you to check
   python3 main.py resume                         finish every job left open by a crash or kill
   python3 main.py pending                        list actions waiting for approval (with payload hash)
   python3 main.py approve <key> --by NAME --hash HASH
@@ -28,7 +29,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
-from vc import costs, intake, io_formats, report, review
+from vc import costs, documents, intake, io_formats, report, review
 from vc.actions import Executor, decide, pending_view
 from vc.caller import Caller
 from vc.pipeline import Pipeline
@@ -94,6 +95,11 @@ def parse_args(argv):
     r.add_argument("--native", action="store_true", help="the request is already in our own format: skip the [io.input] mapping")
     r.add_argument("--delete-request", action="store_true",
                    help="delete the request file once it is saved in the store (used by the console: it holds bank details)")
+    rd = sub.add_parser("read", help="read a GST certificate and a cancelled cheque into a request file, using Claude")
+    rd.add_argument("--gst-certificate", metavar="FILE", help="PDF, JPG, PNG or WEBP")
+    rd.add_argument("--cheque", metavar="FILE", help="PDF, JPG, PNG or WEBP")
+    rd.add_argument("--vendor-id", default="V-001")
+    rd.add_argument("--out", default="data/requests/from-documents.json")
     for name in ("resume", "pending", "execute", "jobs", "costs"):
         sub.add_parser(name)
     for name in ("approve", "reject"):
@@ -137,6 +143,29 @@ def cmd_run(store, pipe, cfg, a, log):
         if store.job(j["job_id"])["status"] not in ("NEW", "RUNNING"):
             finish(store, cfg, j["job_id"], quiet=True)
     log(f"results for batch {batch_id}: {io_formats.write_results(store, cfg, batch_id)}")
+
+
+def cmd_read(store, pipe, cfg, a, log):
+    """Write a request file from documents. It is not run: a person checks the fields first."""
+    vendor = {"vendor_id": a.vendor_id}
+    chosen = [(k, f) for k, f in (("gst_certificate", a.gst_certificate), ("cheque", a.cheque)) if f]
+    if not chosen:
+        print("give --gst-certificate, --cheque or both")
+        sys.exit(1)
+    for kind, path in chosen:
+        try:
+            r = documents.read_file(cfg, kind, path)
+        except documents.ReadError as e:
+            print(f"{path}: {e}")
+            sys.exit(1)
+        vendor.update({k: v for k, v in r["fields"].items() if v})
+        for w in r["warnings"]:
+            print(f"check {w}")
+    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump({"request_id": f"DOC-{a.vendor_id}", "vendors": [vendor]}, f, indent=2, ensure_ascii=False)
+    print(f"Saved {a.out}. Check every field against the documents, then run:\n"
+          f"  python3 main.py run {a.out} --native --delete-request")
 
 
 def cmd_resume(store, pipe, cfg, a, log):
@@ -243,7 +272,7 @@ def cmd_purge(store, pipe, cfg, a, log):
         log(f"nothing to purge: no review job older than {cfg['privacy'].get('retention_days', 30)} days")
 
 
-COMMANDS = {"run": cmd_run, "resume": cmd_resume, "pending": cmd_pending, "approve": cmd_decide,
+COMMANDS = {"read": cmd_read, "run": cmd_run, "resume": cmd_resume, "pending": cmd_pending, "approve": cmd_decide,
             "reject": cmd_decide, "execute": cmd_execute, "report": cmd_report, "jobs": cmd_jobs,
             "costs": cmd_costs, "close": cmd_close, "purge": cmd_purge, "results": cmd_results, "serve": cmd_serve,
             "recheck": cmd_recheck}

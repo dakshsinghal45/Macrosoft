@@ -14,6 +14,8 @@ kill from the console is a real kill and recovery is the real `resume`.
 Binds to 127.0.0.1 only: there is no login. Reviewer identity is a name checked against
 config.toml [actions].reviewers, the same as the CLI.
 """
+import base64
+import binascii
 import json
 import mimetypes
 import os
@@ -26,7 +28,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import costs, intake, io_formats, report, review
+from . import costs, documents, intake, io_formats, report, review
 from .actions import Executor, decide
 from .privacy import mask_obj
 from .runlog import make_logger
@@ -94,7 +96,7 @@ def deciding_reason(rep):
             return v[key][0]
     if v.get("verdict") == "CLEARED":
         screened = [f for f in rep["findings"] if f["check"] == "screening" and f["outcome"] == "PASS"]
-        return f"All required checks passed; {len(screened)} people screened in news sources."
+        return "All required checks passed" + (f"; {len(screened)} people screened in news sources." if screened else ".")
     return "Not decided yet." if not v else ""
 
 
@@ -428,6 +430,16 @@ class Console:
         pid = self._spawn(["run", path, "--delete-request"] + (["--native"] if native_format else []))
         return {"ok": True, "pid": pid, "vendors": len(jobs), "file": path}
 
+    def read_document(self, body):
+        """Claude reads one uploaded document into form fields. Nothing is saved and no job is created."""
+        try:
+            data = base64.b64decode(str(body.get("data") or ""), validate=True)
+            return {"ok": True, **documents.read(self.cfg, body.get("kind"), data, body.get("media_type"))}
+        except binascii.Error:
+            return {"ok": False, "message": "the upload was damaged; try again"}
+        except documents.ReadError as e:
+            return {"ok": False, "message": str(e)}
+
     def recheck(self, job_id):
         job = self.store().job(job_id)
         if not job or job["status"] != "NEEDS_REVIEW":
@@ -476,6 +488,7 @@ class Console:
 
 # ---------- HTTP ----------
 
+MAX_BODY = 16 * 1024 * 1024
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
@@ -515,6 +528,10 @@ def make_handler(console):
             host, origin = self.headers.get("Host") or "", self.headers.get("Origin")
             if _hostname(host) not in LOOPBACK or (origin and urlparse(origin).netloc != host):
                 self._json({"ok": False, "error": "refused", "message": "refused: not from this console"}, 403)
+                return True
+            if int(self.headers.get("Content-Length") or 0) > MAX_BODY:
+                self.close_connection = True
+                self._json({"ok": False, "message": "refused: the request is too large"}, 413)
                 return True
             if self.command == "POST" and self.headers.get_content_type() != "application/json":
                 self._json({"ok": False, "message": "refused: Content-Type must be application/json"}, 415)
@@ -600,6 +617,8 @@ def make_handler(console):
                     return self._json(console.run_request(body))
                 if p == "/api/run-form":
                     return self._json(console.run_request(body, native_format=True))
+                if p == "/api/read-document":
+                    return self._json(console.read_document(body))
                 if p == "/api/resume":
                     return self._json(console.resume())
                 if p.startswith("/api/processes/") and p.endswith("/kill"):

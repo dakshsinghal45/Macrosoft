@@ -4,6 +4,7 @@ Checks produced (names match config.toml [verdict].required):
     gst_found        the GST record exists
     legal_name       submitted name vs GST legal name (the legal name decides identity)
     gst_active       GST status is Active
+    bank_name        account holder's name on the cheque vs GST legal name (never rejects: a person decides)
     pan_consistency  PAN inside the GSTIN vs the submitted PAN (input consistency only)
     pan_registry     company registry PAN vs PAN inside the GSTIN (only when the registry gives a PAN)
     cin_link         company registry name vs GST legal name
@@ -72,6 +73,30 @@ def _gst_findings(p, job_id, v, g, submitted_ev):
     return [F("gst_found", UNKNOWN, f"GST record not available: {g['reason']}. Missing: GST registry record")]
 
 
+def _bank_findings(p, job_id, v, gf):
+    """Account holder's name vs the GST record. A cheque shows only what the vendor sent, so a match is
+    consistency, not proof of who owns the account."""
+    if not v.get("bank_account"):
+        return [F("bank_name", NA, "no bank account submitted")]
+    holder = v.get("account_holder")
+    if not holder:
+        return [F("bank_name", UNKNOWN, "bank account submitted without the account holder's name. Missing: name on the cheque")]
+    ev = p.ev.from_request(job_id, "request.account_holder", holder, "account_holder")
+    legal, trade = gf.get("legal_name"), gf.get("trade_name")
+    if not legal:
+        return [F("bank_name", UNKNOWN, "no GST legal name to compare the account holder with", [ev])]
+    clear = p.cfg["matching"]["name_match_clear"]
+    evs = [ev, legal["evidence"]]
+    if (match.name_score(holder, legal["value"]) or 0) >= clear:
+        return [F("bank_name", PASS, f"account holder '{holder}' matches GST legal name '{legal['value']}' "
+                  "(as supplied by the vendor; not proof of account ownership)", evs)]
+    if trade and (match.name_score(holder, trade["value"]) or 0) >= clear:
+        return [F("bank_name", HOLD, f"account holder '{holder}' matches only the trade name '{trade['value']}', not the "
+                  f"legal name '{legal['value']}'; a person must confirm", evs + [trade["evidence"]])]
+    return [F("bank_name", HOLD, f"account holder '{holder}' differs from GST legal name '{legal['value']}'; "
+              "a person must confirm before any payment", evs)]
+
+
 def _pan_findings(p, job_id, v, cf):
     out = []
     gstin_ok = v.get("gstin") and match.check_gstin(v["gstin"]) == "valid"
@@ -129,5 +154,6 @@ def run(p, job_id, v, ctx):
     g, c = ctx["gst"], ctx["cin"]
     submitted_ev = p.ev.from_request(job_id, "request.name", v.get("name"), "name") if v.get("name") else None
     return (_gst_findings(p, job_id, v, g, submitted_ev)
+            + _bank_findings(p, job_id, v, g.get("fields", {}))
             + _pan_findings(p, job_id, v, c.get("fields", {}))
             + _cin_findings(p, v, g, c, submitted_ev))

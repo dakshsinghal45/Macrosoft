@@ -5,6 +5,9 @@ A duplicate is the same GSTIN, CIN or bank account as:
   - another job (a different submission) in the store.
 Any hit is HOLD: a person decides, the agent never onboards twice.
 
+A known vendor (same GSTIN) sent with a different bank account also gets its own
+"bank_change" HOLD, because changed bank details are a common payment fraud.
+
 Not a duplicate:
   - the same PAN with a different GSTIN: that is a branch (another state
     registration of the same business). It is reported as a note.
@@ -44,6 +47,7 @@ def run(p, job_id, req):
 
     hits = []    # (reason, [evidence ids])
     notes = []   # informational, never change the verdict
+    changed = []  # known vendors whose bank account differs from the one on record
 
     # --- against the vendor master ---
     vpan = vendor_pan(v)
@@ -59,6 +63,15 @@ def run(p, job_id, req):
                              [p.ev.from_request(job_id, f"request.{field}", v[field], field),
                               p.ev.from_master(job_id, f"master.{master_field}", m.get(master_field),
                                                meta, i, master_field, mid)]))
+        if v.get("bank_account") and same_id_field(p.cfg, m, v, "gstin") and not same_id_field(p.cfg, m, v, "bank_account"):
+            known = next((k for k in ("bank_account_last4", "bank_account") if m.get(k)), None)
+            if known:
+                last4 = str(m[known]).strip()[-4:]
+                changed.append(F("bank_change", HOLD, f"vendor master {mid} has a different bank account on record (ending "
+                                 f"{last4}); confirm the change with the vendor on a known phone number before paying"
+                                 + sample_note(meta),
+                                 [p.ev.from_request(job_id, "request.bank_account", v["bank_account"], "bank_account"),
+                                  p.ev.from_master(job_id, "master.bank_account_last4", last4, meta, i, known, mid)]))
         # Same PAN, different GSTIN -> related registration (branch), not a duplicate.
         m_gstin, m_pan = match.clean_id(m.get("gstin")), match.clean_id(m.get("pan"))
         m_gstin_pan = match.pan_from_gstin(m_gstin) if m_gstin and len(m_gstin) == 15 else None
@@ -86,6 +99,7 @@ def run(p, job_id, req):
     else:
         out.append(F("duplicate", PASS, f"no duplicate GSTIN, CIN or bank account in vendor master "
                      f"({len(master)} rows, snapshot {meta['mtime']}) or other jobs" + sample_note(meta)))
+    out += changed
     if notes:
         out.append(F("duplicate_note", NA, "; ".join(notes)))
     return out

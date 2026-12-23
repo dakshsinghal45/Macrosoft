@@ -89,25 +89,25 @@
 </header>
 
 <div class="gridbg"><div class="wrap hero">
-  <span class="pill">CONTEXTCON 05 · TRUST AND COMPLIANCE TRACK</span>
-  <h1>Clear every carrier<br>before money moves.</h1>
-  <p>An agent that checks GST and company records, screens directors in the news, and returns a verdict where every claim names its source, field and date. Nothing irreversible runs without a person.</p>
+  <span class="pill">TEAM SHOPFLOOR · CLAUDE BUILDER CLUB @ BITS PILANI</span>
+  <h1>Check every vendor<br>before money moves.</h1>
+  <p>Upload a GST certificate and a cancelled cheque. Claude fills in the form, fixed rules check it against the live GST record, and every claim in the answer names its source, field and date. Nothing irreversible runs without a person.</p>
   <div class="cta"><a class="btn primary" href="/console#/overview" onclick="sessionStorage.setItem('vc.new','1')">Run a clearance →</a><a class="btn" id="see-verdict" href="/console#/reports">See a sourced verdict</a></div>
   <div class="faint" style="font-size:12.5px">In the console press <kbd>Ctrl</kbd> <kbd>K</kbd> to search any vendor, GSTIN or job</div>
   <div class="demo"><div class="demo-in" id="demo"><div class="demo-l"><div class="faint">Loading the latest cleared vendor…</div></div><div class="demo-r"></div></div></div>
 </div></div>
 
 <div class="wrap chips"><span class="eyebrow" style="border:0;padding:0 8px">EVERY VENDOR, EVERY TIME</span>
-  <span>GSTIN check digit</span><span>GST status</span><span>Legal name</span><span>PAN consistency</span><span>CIN status</span><span>Duplicates</span><span>Lookalikes</span><span>Director news</span></div>
+  <span>GSTIN check digit</span><span>GST status</span><span>Legal name</span><span>PAN consistency</span><span>Name on cheque</span><span>Changed bank account</span><span>Duplicates</span><span>Lookalikes</span></div>
 
 <section class="s wrap" id="how">
   <div class="eyebrow">How it works</div>
-  <h2>A compliance analyst's checklist,<br>run as an agent you can audit.</h2>
+  <h2>The checks you should do by hand,<br>done in one place.</h2>
   <div class="steps4">
-    <div><span class="mono faint">01</span><b>INTAKE</b><p>Validates every row and normalises identifiers once. A malformed GSTIN is rejected before a single rupee is spent; a missing one is never mistaken for a bad one.</p></div>
+    <div><span class="mono faint">01</span><b>READ</b><p>Claude copies the documents into the form and you confirm every field. A malformed GSTIN is rejected before a single rupee is spent; a missing one is never mistaken for a bad one.</p></div>
     <div><span class="mono faint">02</span><b>REGISTRY</b><p>Live GST record from a KYB source, with strict parsing. A login failure, an outage or an unclear answer is CANNOT VERIFY, never read as a clean record or as "not found".</p></div>
-    <div><span class="mono faint">03</span><b>SCREENING</b><p>Directors from the registry or the request, the proprietor by the GST name. News sources only; a story counts only with a second identifier: company, DIN or city.</p></div>
-    <div><span class="mono faint">04</span><b>APPROVAL</b><p>Activation, payout details and emails wait for an authorised reviewer who confirms the payload hash. Each runs exactly once, in order.</p></div>
+    <div><span class="mono faint">03</span><b>BANK DETAILS</b><p>The name on the cheque is compared with the GST legal name. If a known vendor sends a new bank account, it is held until a person confirms it.</p></div>
+    <div><span class="mono faint">04</span><b>APPROVAL</b><p>Activation and emails wait for an authorised reviewer who confirms the payload hash. Each runs exactly once, in order.</p></div>
   </div>
 </section>
 
@@ -136,12 +136,12 @@
   <div class="g4">
     <div class="card"><div class="big" id="ntests">–</div><h4>Acceptance tests</h4><p>One per known loophole, from missing GSTINs to concurrent workers, on the live response shapes.</p><code>python3 -m pytest -q tests</code></div>
     <div class="card"><div class="big">0</div><h4>Lookups re-billed after a kill</h4><p>Responses are cached in the same transaction as their cost entry.</p><code>test_kill_after_response_does_not_rebill_and_nothing_repeats</code></div>
-    <div class="card"><div class="big">1</div><h4>Onboarding per vendor</h4><p>Activation keys are vendor-level, so two jobs cannot onboard the same carrier.</p><code>test_two_jobs_cannot_onboard_one_vendor</code></div>
-    <div class="card"><div class="big">News</div><h4>Only news counts as evidence</h4><p>Forum and social results are ignored and counted, not used.</p><code>test_forum_rant_is_not_evidence</code></div>
+    <div class="card"><div class="big">1</div><h4>Onboarding per vendor</h4><p>Activation keys are vendor-level, so two jobs cannot onboard the same vendor.</p><code>test_two_jobs_cannot_onboard_one_vendor</code></div>
+    <div class="card"><div class="big">Cheque</div><h4>Name checked against GST</h4><p>A different account holder is held for a person, never cleared.</p><code>test_account_holder_is_compared_with_the_gst_name</code></div>
     <div class="card"><div class="big">Legal</div><h4>Name decides identity</h4><p>A trade-name-only match goes to review, never to CLEARED.</p><code>test_trade_name_cannot_override_legal_name</code></div>
     <div class="card"><div class="big">Masked</div><h4>PAN and bank details</h4><p>Masked in reports, evidence and reasons; redacted when a job closes; hashed in the vendor master.</p><code>test_personal_fields_masked_in_reports_and_after_close</code></div>
-    <div class="card"><div class="big">2 IDs</div><h4>No verdict on a name alone</h4><p>Adverse news needs a second identifier (company, DIN or city); a name-only match is CANNOT VERIFY.</p><code>test_namesake_without_second_identifier_is_cannot_verify_with_fetched_passage</code></div>
-    <div class="card"><div class="big">Test</div><h4>Payouts in test mode only</h4><p>A live payment key is refused before any call.</p><code>test_razorpayx_live_key_is_refused</code></div>
+    <div class="card"><div class="big">Held</div><h4>Changed bank details</h4><p>A known vendor with a new account waits for a person to confirm.</p><code>test_known_vendor_with_a_new_bank_account_is_held</code></div>
+    <div class="card"><div class="big">Blank</div><h4>Unreadable is never guessed</h4><p>Claude leaves unclear fields empty, and you fill them in.</p><code>test_unreadable_and_misread_fields_are_flagged_not_guessed</code></div>
   </div>
 </div></section>
 
@@ -160,7 +160,7 @@
   <p>CLEARED, REJECTED, HELD FOR REVIEW or CANNOT VERIFY, with the record behind every line.</p>
   <div class="cta" style="display:flex;gap:10px;justify-content:center;margin-top:22px"><a class="btn primary" href="/console">Open the console</a><a class="btn" href="/console#/approvals">See approvals</a></div>
 </div></div>
-<footer><div class="wrap"><span>Vendor Clearance Agent · built at ContextCon 05, BITS Pilani</span><span>Agents never contact real people · payments run in test mode only</span></div></footer>
+<footer><div class="wrap"><span>Vendor Clearance · Team Shopfloor, BITS Pilani · started at ContextCon 05</span><span>No emails are sent · no payments are made</span></div></footer>
 
 <script>
 "use strict";
@@ -168,7 +168,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const rs = (n) => (n == null ? "n/a" : "Rs " + Number(n).toFixed(2));
 const CHECK_TEXT = { input: "Request complete and well-formed", duplicate: "No duplicate in vendor master or other jobs", gst_found: "GST record retrieved",
   legal_name: "Legal name matches", gst_active: "GST status Active", pan_consistency: "PAN consistency", cin_link: "Company registry link",
-  cin_status: "Company status", lookalike: "No lookalike vendor", screening: "Director news screened" };
+  cin_status: "Company status", lookalike: "No lookalike vendor", screening: "Director news screened", bank_name: "Name on cheque" };
 
 const row_name = (s) => s.row.name;
 fetch("/api/meta").then((r) => r.json()).then((m) => {

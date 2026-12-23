@@ -96,6 +96,7 @@ def env(tmp_path, monkeypatch):
     cfg["paths"] = {"db": str(tmp_path / "t.db"), "raw_dir": str(tmp_path / "raw"), "reports_dir": str(tmp_path / "rep")}
     cfg["actions"].update(outbox_dir=str(tmp_path / "outbox"), vendor_master_path=str(tmp_path / "vm.json"))
     cfg["limits"]["retry_backoff_seconds"] = 0
+    cfg["screening"]["enabled"] = True                                # off in the shipped config, still tested
     json.dump([], open(tmp_path / "vm.json", "w"))
     http = FakeHTTP()
 

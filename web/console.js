@@ -471,14 +471,18 @@ function gstinState(g) {
 }
 
 const blankVendor = (i) => ({ vendor_id: `V-${String(i + 1).padStart(3, "0")}`, name: "", gstin: "", pan: "", cin: "",
-  city: "", email: "", bank_account: "", ifsc: "", directors: [{ name: "", din: "" }] });
-const form = { request_id: "", vendors: [] };
+  city: "", email: "", bank_account: "", account_holder: "", ifsc: "", directors: [{ name: "", din: "" }] });
+const form = { request_id: "", vendors: [], screening: false };
 
 function vendorCard(v, i) {
   const f = (key, label, ph, hint = "", wide = false) => `<label class="fld${wide ? " wide" : ""}"><span>${label}</span>
     <input class="input" data-v="${i}" data-k="${key}" value="${esc(v[key])}" placeholder="${esc(ph)}" autocomplete="off"><small id="h-${i}-${key}" class="hint">${hint}</small></label>`;
   return `<div class="vcard" data-card="${i}">
     <div class="vcard-h"><b>Vendor ${i + 1}</b>${form.vendors.length > 1 ? `<button class="btn sm" onclick="formRemove(${i})">Remove</button>` : ""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${[["gst_certificate", "Read GST certificate"], ["cheque", "Read cancelled cheque"]].map(([k, t]) =>
+        `<label class="btn sm">${t}<input type="file" class="hidden" data-doc="${k}" data-v="${i}" accept=".pdf,.jpg,.jpeg,.png,.webp"></label>`).join("")}
+      <small class="hint" id="doc-${i}">Claude copies the text into the form. Check every field before you run it.</small></div>
     <div class="fgrid">
       ${f("name", "Company name *", "As written on its GST record, e.g. Delhivery Limited", "", true)}
       ${f("gstin", "GSTIN", "15 characters, e.g. 06AAPCS9575E1ZR")}
@@ -487,10 +491,11 @@ function vendorCard(v, i) {
       ${f("cin", "CIN (optional)", "21 characters")}
       ${f("city", "City (optional)", "Helps tell namesakes apart")}
       ${f("email", "Contact email (optional)", "Onboarding email goes to the outbox only")}
-      ${f("bank_account", "Bank account (optional)", "For the payout action")}
-      ${f("ifsc", "IFSC (optional)", "Needed with the bank account")}
+      ${f("bank_account", "Bank account (optional)", "As printed on the cheque")}
+      ${f("account_holder", "Account holder's name", "As printed on the cheque")}
+      ${f("ifsc", "IFSC (optional)", "11 characters")}
     </div>
-    <div class="dirs"><span class="flabel">Directors / proprietor (optional; screened in the news)</span>
+    <div class="dirs${form.screening ? "" : " hidden"}"><span class="flabel">Directors / proprietor (optional; screened in the news)</span>
       ${v.directors.map((d, j) => `<div class="drow">
         <input class="input" data-v="${i}" data-d="${j}" data-dk="name" value="${esc(d.name)}" placeholder="Full name" autocomplete="off">
         <input class="input din" data-v="${i}" data-d="${j}" data-dk="din" value="${esc(d.din)}" placeholder="DIN (8 digits, optional)" autocomplete="off">
@@ -508,7 +513,25 @@ function renderForm() {
   $("#vform").querySelectorAll("input[data-d]").forEach((el) => el.addEventListener("input", () => {
     form.vendors[+el.dataset.v].directors[+el.dataset.d][el.dataset.dk] = el.value; estimate();
   }));
+  $("#vform").querySelectorAll("input[data-doc]").forEach((el) => el.addEventListener("change", () => readDocument(el)));
   form.vendors.forEach((_, i) => validate(i));
+}
+
+// Send one document to Claude (through vc/documents.py) and fill the fields it could read.
+async function readDocument(el) {
+  const file = el.files[0], i = +el.dataset.v, v = form.vendors[i];
+  if (!file) return;
+  $(`#doc-${i}`).textContent = `Reading ${file.name}...`;
+  let r;
+  try {
+    const url = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); });
+    r = await api("/api/read-document", { body: { kind: el.dataset.doc, media_type: file.type, data: url.split(",")[1] || "" } });
+  } catch (e) { r = { ok: false, message: e.message || "could not read the file" }; }
+  if (form.vendors[i] !== v || !$("#vform")) return;          // the form changed while Claude was reading
+  if (r.ok) { for (const [k, x] of Object.entries(r.fields)) if (x) v[k] = x; renderForm(); }
+  const note = $(`#doc-${i}`);
+  note.className = "hint " + (r.ok && !r.warnings.length ? "ok" : "warn");
+  note.textContent = !r.ok ? `Not read: ${r.message}` : `Filled from ${file.name}. Check every field.` + (r.warnings.length ? ` Look at ${r.warnings.join("; ")}.` : "");
 }
 
 // Live hints per field; returns problems that must be fixed before running.
@@ -527,7 +550,9 @@ function validate(i) {
   set("cin", cin && !CIN_RE.test(cin) ? "warn" : cin ? "warn" : "", cin && !CIN_RE.test(cin) ? "Not a valid CIN format: REJECTED."
     : cin ? "No live company registry is configured, so a CIN makes the result CANNOT VERIFY." : "");
   const bank = clean(v.bank_account), ifsc = clean(v.ifsc);
-  set("ifsc", ifsc && !IFSC_RE.test(ifsc) ? "warn" : "", ifsc && !IFSC_RE.test(ifsc) ? "IFSC looks wrong (4 letters, 0, 6 characters)." : bank && !ifsc ? "Add the IFSC to propose the payout action." : "");
+  set("ifsc", ifsc && !IFSC_RE.test(ifsc) ? "warn" : "", ifsc && !IFSC_RE.test(ifsc) ? "IFSC looks wrong (4 letters, 0, 6 characters)." : "");
+  set("account_holder", bank && !v.account_holder.trim() ? "warn" : "", bank && !v.account_holder.trim()
+    ? "Needed with a bank account; without it the result is CANNOT VERIFY." : bank ? "Compared with the GST legal name." : "");
   v.directors.forEach((d) => { if (d.din && !DIN_RE.test(clean(d.din))) errs.push(`Vendor ${i + 1}: DIN for ${d.name || "a director"} must be 8 digits`); });
   estimate();
   return errs;
@@ -540,13 +565,13 @@ function estimate() {
     searches += v.directors.filter((d) => d.name.trim()).length;
   });
   const el = $("#vestimate");
-  if (el) el.innerHTML = `This run makes about <b>${gst}</b> GST lookup${gst === 1 ? "" : "s"} (KnowYourGST trial calls) and <b>${searches}</b> news search${searches === 1 ? "" : "es"} (Crustdata credits). A proprietor is screened by the GST name even with no director listed.`;
+  if (el) el.innerHTML = `This run makes about <b>${gst}</b> GST lookup${gst === 1 ? "" : "s"} (KnowYourGST).` + (!form.screening ? "" : ` It also makes about <b>${searches}</b> news search${searches === 1 ? "" : "es"} (Crustdata credits). A proprietor is screened by the GST name even with no director listed.`);
 }
 
 function formToRequest() {
   return { request_id: form.request_id.trim() || undefined, vendors: form.vendors.map((v) => {
     const out = {};
-    for (const k of ["vendor_id", "name", "gstin", "pan", "cin", "city", "email", "bank_account", "ifsc"]) if (String(v[k]).trim()) out[k] = String(v[k]).trim();
+    for (const k of ["vendor_id", "name", "gstin", "pan", "cin", "city", "email", "bank_account", "account_holder", "ifsc"]) if (String(v[k]).trim()) out[k] = String(v[k]).trim();
     const dirs = v.directors.filter((d) => d.name.trim()).map((d) => (d.din.trim() ? { name: d.name.trim(), din: clean(d.din) } : d.name.trim()));
     if (dirs.length) out.directors = dirs;
     return out;
@@ -562,10 +587,11 @@ window.openNewRequest = async (mode = "form") => {
   const now = new Date();
   form.request_id = `REQ-${now.toISOString().slice(0, 10)}-${now.toTimeString().slice(0, 8).replace(/:/g, "")}`;
   form.vendors = [blankVendor(0)];
+  form.screening = await api("/api/policy").then((p) => p.screening.enabled, () => false);
   $("#overlay-root").innerHTML = `<div class="overlay" style="padding-top:5vh" onclick="if(event.target===this)closeOverlay()"><div class="modal" style="width:min(820px,95vw)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3>New clearance request</h3>
       <div class="tabs"><button id="tab-form" class="on" onclick="reqTab('form')">Form</button><button id="tab-json" onclick="reqTab('json')">JSON (advanced)</button></div></div>
-    <div class="muted">Each vendor is checked against the live GST registry, the vendor master and the news. Nothing irreversible happens until a reviewer approves it.</div>
+    <div class="muted">Each vendor is checked against the live GST registry and the vendor master. Nothing irreversible happens until a reviewer approves it.</div>
     <div id="pane-form">
       <label class="fld" style="max-width:340px"><span>Request ID</span><input class="input" id="reqid" value="${esc(form.request_id)}" autocomplete="off"></label>
       <div id="vform" class="vform"></div>

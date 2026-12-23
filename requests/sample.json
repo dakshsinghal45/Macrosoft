@@ -4,7 +4,7 @@
   "vendors": [
     {"vendor_id": "V-101", "name": "Delhivery Limited", "gstin": "06AAPCS9575E1ZR",
      "directors": ["Sahil Barua", "Neelam Dhawan"], "email": "teammate-a@outbox.test",
-     "bank_account": "123456789012", "ifsc": "HDFC0001234"},
+     "bank_account": "123456789012", "account_holder": "Delhivery Limited", "ifsc": "HDFC0001234"},
     {"vendor_id": "V-102", "name": "Bad Format Movers", "gstin": "06AAACD1234E1Z0", "email": "teammate-b@outbox.test"}
   ]
 }

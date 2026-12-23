@@ -22,7 +22,10 @@ built from documentation, and which is synthetic, so nobody mistakes a passing t
 | Company registry (CIN) | Cashfree-shaped responses | **Documentation only.** No live CIN source is configured (`cin_provider = "none"`), so live runs report CANNOT_VERIFY for a submitted CIN |
 | News search | Results without a date, like live | Yes |
 | Article fetch | HTML pages dated by JSON-LD, like live | Yes |
+| Claude document reading | `FakeClaude` in `tests/test_documents_and_bank.py`, built from the API docs (read 23 Dec 2026) | **Documentation only.** Not called live yet, and not tried on real documents |
 | RazorpayX | A stateful fake of contacts and fund accounts | **Documentation only.** Not called live; the default payout provider is the outbox |
+
+News screening and payouts are off in the shipped config. The tests turn them on so the code stays checked.
 
 ## Not bypasses
 
