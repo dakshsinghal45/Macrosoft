@@ -1,0 +1,171 @@
+# Vendor Clearance Agent configuration.
+# Rules and limits live here so the hour-3 change and the live fix are config edits.
+# The hash of this file is stored on each job as its policy version.
+
+[limits]
+max_seconds_per_job = 300        # hard time limit per vendor job, includes retries and backoff
+                                 # (placeholder: replace with the organizer's limit from the kickoff kit)
+max_cost_inr_per_job = 60.0      # hard cost limit per vendor job (rupees)
+max_retries = 1                  # retries per external call after the first attempt (kept low: GST trial has 50 calls)
+retry_backoff_seconds = 1.5
+call_timeout_seconds = 20        # per attempt (default; a source may set its own); capped by the time left in the job
+
+[costs]                           # rupees per call, used by the cost ledger
+gstin_lookup = 9.0
+cin_lookup = 19.0
+crustdata_credit_inr = 1.0        # rupee value of one Crustdata credit (set from the event's rate)
+crustdata_enrich_credits = 2.0
+crustdata_web_search_credits = 1.0
+crustdata_web_fetch_credits = 1.0
+# A timed-out call may still have been billed by the provider. Log it at full cost to stay conservative.
+bill_timeouts = true
+
+[matching]
+name_match_clear = 0.90           # legal name score at or above this = match
+name_match_reject = 0.60          # below this = mismatch; between the two = cannot verify
+lookalike_threshold = 0.85        # vendor master names this similar with different IDs = lookalike
+
+[screening]
+enabled = false                   # news screening of directors: built, but outside the current scope (docs/PRD.md)
+adverse_terms = ["fraud", "arrested", "scam", "cheating", "money laundering", "raid", "default", "insolvency", "FIR", "chargesheet"]
+max_directors = 8                 # directors beyond this are reported as NOT screened, never silently skipped
+news_lookback_days = 730
+fetch_articles = 2                # fetch up to this many hits per director to cite the dated passage
+# Namesake rule: adverse news is linked to the vendor only if it ALSO contains one of these second identifiers.
+#   company = GST legal or trade name, din = the person's 8-digit DIN, city = the vendor's city (GST address or request)
+second_identifiers = ["company", "din", "city"]
+# Name-only adverse news (possible namesake): "UNKNOWN" -> CANNOT_VERIFY (a person confirms identity),
+# "HOLD" -> HELD_FOR_REVIEW, "PASS" -> cleared with the namesake hit kept in the reason.
+namesake_outcome = "UNKNOWN"
+# Only these result sources can count as adverse evidence. Forum posts and opinion are not evidence.
+evidence_sources = ["news"]
+# What the live search asks for. News only: mixing in "web" let forum pages crowd out the news (verified live 22 Nov).
+search_sources = ["news"]
+ignore_domains = ["reddit.com", "quora.com", "google.com", "twitter.com", "x.com", "facebook.com", "instagram.com", "youtube.com", "medium.com", "linkedin.com"]
+
+[sources.kyb]
+# Which live source answers each registry (see vc/sources/kyb.py).
+#   gst_provider: "knowyourgst" | "cashfree" | "none"
+#   cin_provider: "cashfree" | "none"   ("none" = no live company registry: CIN checks report CANNOT_VERIFY)
+gst_provider = "knowyourgst"
+cin_provider = "none"
+# A live registry lookup returns the record as it stands at retrieval. The record date is the retrieval date,
+# and every evidence row says so in date_basis. Set false if the event requires a source-stated date.
+live_lookup_dates_record = true
+
+[sources.knowyourgst]
+# GET {base_url}{gstin_path}?gstin=... with header "passthrough: <key>". Trial: 50 calls, 2 days.
+base_url = "https://www.knowyourgst.com"
+gstin_path = "/developers/gstincall/"
+api_key_env = "GST_API_KEY"
+# KnowYourGST answers "Invalid GST Number or GSTN servers are not responding" for both a non-existent
+# GSTIN and an outage. A control lookup of this known-good GSTIN tells them apart (one extra call, only then).
+# "" = no control: such GSTINs are always CANNOT_VERIFY. Default: Ministry of Railways, Kerala (verified live 22 Nov).
+control_gstin = "32AAAGM0289C1ZS"
+
+[sources.cashfree]
+# The sandbox URL returns fixed test data (mock): never use it for a judged run.
+# Production: https://api.cashfree.com/verification (needs business KYC).
+base_url = "https://sandbox.cashfree.com/verification"
+gstin_path = "/gstin"
+cin_path = "/cin"
+client_id_env = "CASHFREE_CLIENT_ID"
+client_secret_env = "CASHFREE_CLIENT_SECRET"
+
+[claude]
+# Reads GST certificates and cancelled cheques into the form (vc/documents.py). It never decides a verdict.
+base_url = "https://api.anthropic.com"
+api_version = "2026-10-21"
+api_key_env = "ANTHROPIC_API_KEY"
+model = "claude-haiku-5-5"
+max_tokens = 4096
+timeout_seconds = 60
+max_file_mb = 7                   # the API accepts 10 MB per image after base64, which adds a third
+
+[sources.crustdata]
+base_url = "https://api.crustdata.com"
+api_version = "2025-11-01"
+timeout_seconds = 45              # live search took 5-21+ s on 22 Nov; 20 s timed out on 3 of 4 calls
+api_key_env = "CRUSTDATA_API_KEY"
+
+[actions]
+outbox_dir = "data/outbox"                 # onboarding emails are written here; a teammate reads them
+vendor_master_path = "data/vendor_master.json"
+require_vendor_master = true               # a missing master file is CANNOT_VERIFY, never a clean duplicate check
+reviewers = ["daksh", "teammate-a", "teammate-b"]   # only these names can approve or reject
+lease_seconds = 60                         # an EXECUTING action is resumed only after its lease expires
+
+[payout]
+# Adding a cleared vendor's bank account for payouts (an irreversible action; needs approval).
+enabled = false                            # payouts: built, but outside the current scope (docs/PRD.md)
+# "outbox" = no money system touched, request written to data/outbox for a teammate (default)
+# "razorpayx" = RazorpayX TEST MODE; a key id not starting with rzp_test_ is refused
+provider = "outbox"
+
+[sources.razorpayx]
+base_url = "https://api.razorpay.com/v1"
+key_id_env = "RAZORPAY_KEY_ID"
+key_secret_env = "RAZORPAY_KEY_SECRET"
+timeout_seconds = 15
+max_attempts = 3                  # each attempt looks up first, so a retry never creates a duplicate
+
+[privacy]
+mask_fields = ["pan", "bank_account", "ifsc", "phone", "aadhaar"]
+purge_raw_after_close = true               # delete raw responses holding personal data when a job closes
+retention_days = 30                        # "main.py purge" closes review jobs older than this, redacting their data
+
+[paths]
+db = "data/clearance.db"
+raw_dir = "data/raw"
+reports_dir = "data/reports"
+log_file = "data/logs/run.log"         # every progress line, timestamped, survives a kill
+
+[verdict]
+# Public verdict labels. Map to the organizer's output schema once the kickoff kit confirms it.
+labels = { CLEARED = "CLEARED", REJECTED = "REJECTED", CANNOT_VERIFY = "CANNOT_VERIFY", HOLD = "HELD_FOR_REVIEW" }
+# Checks that must PASS (or be NA) for CLEARED. UNKNOWN on any gives CANNOT_VERIFY.
+required = ["input", "duplicate", "gst_found", "gst_active", "legal_name", "bank_name", "pan_consistency", "cin_link", "cin_status", "lookalike", "screening"]
+# Precedence for mixed outcomes: a confirmed FAIL rejects; HOLD beats UNKNOWN; all reasons stay visible.
+precedence = ["FAIL", "HOLD", "UNKNOWN"]
+
+[finance]
+# Used only by "main.py costs" to show gross margin against measured cost. Pitch hypothesis; update on the day.
+price_inr_per_cleared_vendor = 400.0
+
+# ---------------------------------------------------------------------------
+# Input and output formats (vc/io_formats.py). Swap these for the organizer's kickoff kit;
+# see docs/IO_FORMAT.md. Paths are dot-separated, e.g. "tax.gst_number".
+# The defaults below are our own format (requests/sample.json): an identity mapping.
+# ---------------------------------------------------------------------------
+[io.input]
+request_id = "request_id"          # path to the request id in THEIR request
+vendors = "vendors"                # path to THEIR list of vendor rows
+single_vendor = "vendor"           # or a single vendor object at this path
+
+[io.input.vendor]                  # our field = path inside one of THEIR vendor rows
+vendor_id = "vendor_id"
+name = "name"
+gstin = "gstin"
+pan = "pan"
+cin = "cin"
+directors = "directors"            # a list of names, or of objects:
+director_name = "name"             #   key holding the name inside each director object
+director_din = "din"               #   key holding the DIN inside each director object
+city = "city"
+bank_account = "bank_account"
+account_holder = "account_holder"  # name printed on the cheque
+ifsc = "ifsc"
+email = "email"
+
+[io.output]
+dir = "data/results"               # one file per batch: data/results/<batch_id>.json
+vendors = "vendors"                # key that holds the per-vendor list in THEIR output
+# Optional renames. Leave out to emit our canonical result unchanged. Example for a kit that wants
+# {"results": [{"carrier_id": ..., "decision": ..., "evidence": ...}]}:
+#   vendors = "results"
+#   [io.output.vendor]
+#   carrier_id = "vendor.vendor_id"
+#   decision = "verdict.label"
+#   reasons = "reasons"
+#   cannot_verify = "missing"
+#   evidence = "checks"

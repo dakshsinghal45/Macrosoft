@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Clearance Agent</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  .lnav { height: 62px; display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--border); }
+  .lnav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .lnav .links { display: flex; gap: 22px; margin: 0 auto; color: var(--muted); font-size: 13.5px; }
+  .lnav .links a:hover { color: var(--text); }
+  .gridbg { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px; background-position: center top; }
+  .hero { text-align: center; padding: 70px 0 40px; position: relative; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center 35%, transparent 0, var(--bg) 70%); pointer-events: none; }
+  .hero > * { position: relative; z-index: 1; }
+  .pill { display: inline-block; padding: 6px 12px; border: 1px solid var(--border-2); border-radius: 99px; background: var(--panel);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.05; letter-spacing: -.03em; margin: 22px 0 18px; }
+  .hero p { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 16px; }
+  .hero .cta { display: flex; gap: 10px; justify-content: center; margin: 26px 0 16px; }
+  .demo { margin: 30px auto 0; max-width: 960px; padding: 8px; border: 1px solid var(--border-2); border-radius: 14px; background: var(--panel-2); position: relative; z-index: 1; }
+  .demo-in { display: grid; grid-template-columns: 1fr 1.05fr; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); text-align: left; }
+  .demo-l { padding: 18px; border-right: 1px solid var(--border); }
+  .demo-l h3 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .demo-l .ids { margin: 4px 0 14px; font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+  .chk { border: 1px solid var(--border); border-radius: 8px; }
+  .chk div { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .chk div:last-child { border-bottom: 0; }
+  .chk span.f { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .demo-l .foot { display: flex; justify-content: space-between; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .demo-r { padding: 18px; font-family: var(--mono); font-size: 12px; }
+  .demo-r .hdr { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin-bottom: 12px; letter-spacing: .06em; }
+  .tr { display: grid; grid-template-columns: 90px 1fr 50px; align-items: center; height: 24px; gap: 8px; }
+  .tr .ln { position: relative; height: 10px; background: #1a1a1e; border-radius: 3px; }
+  .tr .ln i { position: absolute; top: 0; bottom: 0; background: #d4d4d8; border-radius: 3px; min-width: 4px; }
+  .tr .c { text-align: right; color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; padding: 26px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .chips span { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border-2); font-size: 12.5px; color: var(--muted); }
+  section.s { padding: 72px 0; }
+  h2 { font-size: 30px; letter-spacing: -.02em; line-height: 1.15; margin: 10px 0 0; }
+  .steps4 { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); border-radius: 12px; margin-top: 28px; }
+  .steps4 > div { padding: 22px; border-right: 1px solid var(--border); }
+  .steps4 > div:last-child { border-right: 0; }
+  .steps4 b { display: block; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; margin: 14px 0 10px; }
+  .steps4 p { color: var(--muted); margin: 0; font-size: 13.5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-bottom: 56px; }
+  .two p { color: var(--muted); }
+  .ev { padding: 18px; }
+  .ev .kv { grid-template-columns: 120px 1fr; font-size: 13px; }
+  .term { background: #0d0d0f; border: 1px solid var(--border); border-radius: 10px; padding: 16px; font-family: var(--mono); font-size: 12px; line-height: 1.8; overflow: hidden; white-space: nowrap; }
+  .term .ok { color: var(--b-cleared-fg); }
+  .term .dim { color: var(--faint); }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 28px; }
+  .g4 .card { padding: 18px; }
+  .g4 .big { font-size: 26px; font-weight: 600; }
+  .g4 h4 { margin: 8px 0 6px; font-size: 14px; }
+  .g4 p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .g4 code { color: var(--faint); font-size: 11px; overflow-wrap: anywhere; }
+  .price { display: grid; grid-template-columns: 1fr 1.6fr; gap: 40px; align-items: center; }
+  .pc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pc .card { padding: 16px; }
+  .pc .card.hi { border-color: #5a5a62; background: var(--panel-2); }
+  .pc small { color: var(--muted); font-size: 12.5px; }
+  .pc b { display: block; font-size: 24px; margin: 6px 0; }
+  .pc p { margin: 0; color: var(--faint); font-size: 12px; }
+  .final { text-align: center; padding: 80px 0; }
+  .final h2 { font-size: 36px; }
+  .final p { color: var(--muted); }
+  footer { border-top: 1px solid var(--border); padding: 22px 0; color: var(--faint); font-size: 12.5px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 900px) {
+    .demo-in, .two, .price { grid-template-columns: 1fr; }
+    .demo-l { border-right: 0; border-bottom: 1px solid var(--border); }
+    .steps4, .g4 { grid-template-columns: 1fr 1fr; }
+    .steps4 > div:nth-child(2) { border-right: 0; }
+    .pc { grid-template-columns: 1fr; }
+    .lnav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap lnav">
+  <span class="brand"><span class="logo">✓</span>Vendor Clearance Agent</span>
+  <nav class="links"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#guarantees">Guarantees</a><a href="#cost">Cost</a></nav>
+  <a class="btn" href="/console">Open console</a><a class="btn primary" href="/console#/overview" onclick="sessionStorage.setItem('vc.new','1')">Run a clearance</a>
+</header>
+
+<div class="gridbg"><div class="wrap hero">
+  <span class="pill">TEAM SHOPFLOOR · CLAUDE BUILDER CLUB @ BITS PILANI</span>
+  <h1>Check every vendor<br>before money moves.</h1>
+  <p>Upload a GST certificate and a cancelled cheque. Claude fills in the form, fixed rules check it against the live GST record, and every claim in the answer names its source, field and date. Nothing irreversible runs without a person.</p>
+  <div class="cta"><a class="btn primary" href="/console#/overview" onclick="sessionStorage.setItem('vc.new','1')">Run a clearance →</a><a class="btn" id="see-verdict" href="/console#/reports">See a sourced verdict</a></div>
+  <div class="faint" style="font-size:12.5px">In the console press <kbd>Ctrl</kbd> <kbd>K</kbd> to search any vendor, GSTIN or job</div>
+  <div class="demo"><div class="demo-in" id="demo"><div class="demo-l"><div class="faint">Loading the latest cleared vendor…</div></div><div class="demo-r"></div></div></div>
+</div></div>
+
+<div class="wrap chips"><span class="eyebrow" style="border:0;padding:0 8px">EVERY VENDOR, EVERY TIME</span>
+  <span>GSTIN check digit</span><span>GST status</span><span>Legal name</span><span>PAN consistency</span><span>Name on cheque</span><span>Changed bank account</span><span>Duplicates</span><span>Lookalikes</span></div>
+
+<section class="s wrap" id="how">
+  <div class="eyebrow">How it works</div>
+  <h2>The checks you should do by hand,<br>done in one place.</h2>
+  <div class="steps4">
+    <div><span class="mono faint">01</span><b>READ</b><p>Claude copies the documents into the form and you confirm every field. A malformed GSTIN is rejected before a single rupee is spent; a missing one is never mistaken for a bad one.</p></div>
+    <div><span class="mono faint">02</span><b>REGISTRY</b><p>Live GST record from a KYB source, with strict parsing. A login failure, an outage or an unclear answer is CANNOT VERIFY, never read as a clean record or as "not found".</p></div>
+    <div><span class="mono faint">03</span><b>BANK DETAILS</b><p>The name on the cheque is compared with the GST legal name. If a known vendor sends a new bank account, it is held until a person confirms it.</p></div>
+    <div><span class="mono faint">04</span><b>APPROVAL</b><p>Activation and emails wait for an authorised reviewer who confirms the payload hash. Each runs exactly once, in order.</p></div>
+  </div>
+</section>
+
+<section class="s wrap" id="evidence" style="padding-top:0">
+  <div class="two">
+    <div><div class="eyebrow">Sourced verdicts</div><h2>Every claim points at the exact field it came from.</h2>
+      <p>The verdict is assembled only from evidence records. Each one names the source, the JSON path that resolves in the saved raw response, the record date and how that date was established. When no source settles a question, the answer is CANNOT VERIFY, with what is missing.</p></div>
+    <div class="card ev" id="evcard"><div class="faint">No cleared vendor yet.</div></div>
+  </div>
+  <div class="two">
+    <div class="term" id="term"><div class="dim">$ python3 main.py run requests/sample.json</div><div class="dim">… press Ctrl+C mid-run …</div><div class="dim">$ python3 main.py resume</div><div>[J-…] gst: already done, skipped</div><div class="ok">VERDICT: CLEARED</div></div>
+    <div><div class="eyebrow">Kill-safe by design</div><h2>Pull the plug mid-run. Nothing repeats.</h2>
+      <p>The batch and every row are saved before work starts. Each API response is cached with its ledger entry in one transaction, so a restart never pays for the same lookup twice, and every irreversible action has a key that can only run once.</p></div>
+  </div>
+  <div class="two">
+    <div><div class="eyebrow">Human in the loop</div><h2>Approve the payload, not a button.</h2>
+      <p>An authorised reviewer confirms the hash of exactly what will run. If the payload changes after approval, execution is refused. The onboarding email waits for activation, and a rejected activation blocks it.</p></div>
+    <div class="card" style="padding:18px"><b>Approve: Activate vendor</b><div class="faint" style="font-size:12.5px;margin-top:4px">Type the first four characters of the payload hash to confirm.</div>
+      <div class="hashbox" id="hashdemo"></div><div class="foot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><span class="btn">Cancel</span><span class="btn primary">Approve and queue</span></div></div>
+  </div>
+</section>
+
+<section class="s" id="guarantees" style="border-top:1px solid var(--border)"><div class="wrap">
+  <div class="eyebrow">Guarantees, each with a test</div>
+  <h2>Built to be wrong less, and never quietly.</h2>
+  <div class="g4">
+    <div class="card"><div class="big" id="ntests">–</div><h4>Acceptance tests</h4><p>One per known loophole, from missing GSTINs to concurrent workers, on the live response shapes.</p><code>python3 -m pytest -q tests</code></div>
+    <div class="card"><div class="big">0</div><h4>Lookups re-billed after a kill</h4><p>Responses are cached in the same transaction as their cost entry.</p><code>test_kill_after_response_does_not_rebill_and_nothing_repeats</code></div>
+    <div class="card"><div class="big">1</div><h4>Onboarding per vendor</h4><p>Activation keys are vendor-level, so two jobs cannot onboard the same vendor.</p><code>test_two_jobs_cannot_onboard_one_vendor</code></div>
+    <div class="card"><div class="big">Cheque</div><h4>Name checked against GST</h4><p>A different account holder is held for a person, never cleared.</p><code>test_account_holder_is_compared_with_the_gst_name</code></div>
+    <div class="card"><div class="big">Legal</div><h4>Name decides identity</h4><p>A trade-name-only match goes to review, never to CLEARED.</p><code>test_trade_name_cannot_override_legal_name</code></div>
+    <div class="card"><div class="big">Masked</div><h4>PAN and bank details</h4><p>Masked in reports, evidence and reasons; redacted when a job closes; hashed in the vendor master.</p><code>test_personal_fields_masked_in_reports_and_after_close</code></div>
+    <div class="card"><div class="big">Held</div><h4>Changed bank details</h4><p>A known vendor with a new account waits for a person to confirm.</p><code>test_known_vendor_with_a_new_bank_account_is_held</code></div>
+    <div class="card"><div class="big">Blank</div><h4>Unreadable is never guessed</h4><p>Claude leaves unclear fields empty, and you fill them in.</p><code>test_unreadable_and_misread_fields_are_flagged_not_guessed</code></div>
+  </div>
+</div></section>
+
+<section class="s wrap price" id="cost">
+  <div><div class="eyebrow">What a clearance costs</div><h2>Priced from the ledger, not a guess.</h2>
+    <p class="muted">Every call is logged with its cost before the next one is allowed. The price below is set against what one job measurably costs to run.</p></div>
+  <div class="pc">
+    <div class="card"><small>Our cost per cleared vendor</small><b id="ourcost">–</b><p id="ourcostn">measured from the cost ledger</p></div>
+    <div class="card hi"><small>Our price per cleared vendor</small><b id="ourprice">–</b><p>config.toml [finance]; set by the team after live runs</p></div>
+    <div class="card"><small>Outsourced vendor verification</small><b>Rs 500 to 5,000</b><p>per vendor, by depth (public pricing overview)</p></div>
+  </div>
+</section>
+
+<div class="gridbg"><div class="wrap final">
+  <h2>Bring a vendor list.<br>Get verdicts you can defend.</h2>
+  <p>CLEARED, REJECTED, HELD FOR REVIEW or CANNOT VERIFY, with the record behind every line.</p>
+  <div class="cta" style="display:flex;gap:10px;justify-content:center;margin-top:22px"><a class="btn primary" href="/console">Open the console</a><a class="btn" href="/console#/approvals">See approvals</a></div>
+</div></div>
+<footer><div class="wrap"><span>Vendor Clearance · Team Shopfloor, BITS Pilani · started at ContextCon 05</span><span>No emails are sent · no payments are made</span></div></footer>
+
+<script>
+"use strict";
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rs = (n) => (n == null ? "n/a" : "Rs " + Number(n).toFixed(2));
+const CHECK_TEXT = { input: "Request complete and well-formed", duplicate: "No duplicate in vendor master or other jobs", gst_found: "GST record retrieved",
+  legal_name: "Legal name matches", gst_active: "GST status Active", pan_consistency: "PAN consistency", cin_link: "Company registry link",
+  cin_status: "Company status", lookalike: "No lookalike vendor", screening: "Director news screened", bank_name: "Name on cheque" };
+
+const row_name = (s) => s.row.name;
+fetch("/api/meta").then((r) => r.json()).then((m) => {
+  document.getElementById("ntests").textContent = m.tests;
+  const c = m.costs;
+  document.getElementById("ourcost").textContent = c.cost_per_cleared_vendor_inr != null ? rs(c.cost_per_cleared_vendor_inr) : "–";
+  document.getElementById("ourcostn").textContent = c.cleared_jobs ? `measured over ${c.cleared_jobs} cleared vendor(s), from the cost ledger` : "no cleared vendor yet";
+  document.getElementById("ourprice").textContent = m.price != null ? rs(m.price) : "[YOUR PRICE]";
+  const hd = document.getElementById("hashdemo");
+  const s = m.sample;
+  const act = s && s.report.actions.find((a) => a.action_type === "ACTIVATE_VENDOR");
+  const h = act ? act.payload_hash.slice(0, 4) : "····";        // the real hash of the sample job's activation
+  hd.innerHTML = [...h].map((x) => `<input value="${esc(x)}" readonly>`).join("")
+    + `<span class="${act ? "ok" : "no"}">${act ? `matches ${esc(act.payload_hash.slice(0, 8))} · ${esc(row_name(s))}` : "run a clearance to see a real hash"}</span>`;
+  if (!s) return;
+  const rep = s.report, row = s.row;
+  document.getElementById("see-verdict").href = `/console#/reports/${encodeURIComponent(row.job_id)}`;
+  const seen = new Set();
+  const checks = rep.findings.filter((f) => !seen.has(f.check) && f.check !== "duplicate_note" && seen.add(f.check)).slice(0, 7);
+  const pend = rep.actions.filter((a) => a.status === "PENDING").length;
+  const items = s.trace.items, span = Math.max(s.trace.active_seconds, 0.5);
+  document.getElementById("demo").innerHTML = `<div class="demo-l">
+      <h3><span>${esc(row.name)}</span><span class="badge CLEARED">CLEARED</span></h3>
+      <div class="ids">${esc(row.gstin)} · ${esc(row.job_id)}</div>
+      <div class="chk">${checks.map((f) => `<div><span style="color:${f.outcome === "PASS" ? "var(--b-cleared-fg)" : "var(--faint)"}">${f.outcome === "PASS" ? "✓" : "–"}</span>
+        ${esc(CHECK_TEXT[f.check] || f.check)}${f.outcome === "NA" ? ' <span class="faint">(n/a)</span>' : ""}<span class="f">${esc((f.sources.find((x) => x.source !== "request") || f.sources[0] || {}).field || "")}</span></div>`).join("")}</div>
+      <div class="foot"><span>${pend} action(s) waiting for approval</span><span class="mono">${rs(rep.cost_inr)} · ${s.trace.active_seconds} s</span></div></div>
+    <div class="demo-r"><div class="hdr"><span>AGENT TRACE</span><span>${items.some((i) => i.kind === "killed") ? "killed, resumed, nothing repeated" : "one run, live data"}</span></div>
+      ${items.map((i) => i.kind === "span" ? `<div class="tr"><span>${esc(i.step)}</span><span class="ln"><i style="left:${(i.x0 / span) * 100}%;width:${Math.max(1, ((i.x1 - i.x0) / span) * 100)}%"></i></span><span class="c">${i.cost.toFixed(2)}</span></div>`
+        : `<div class="tr"><span style="color:${i.kind === "killed" ? "var(--danger)" : "var(--faint)"}">${i.kind === "killed" ? "killed" : "resume"}</span><span class="ln"></span><span class="c">${i.kind === "resumed" ? "skip " + i.skipped : ""}</span></div>`).join("")}</div>`;
+  const ln = rep.findings.find((f) => f.check === "legal_name");
+  if (ln) {
+    const reg = ln.sources.find((x) => x.source !== "request") || {}, sub = ln.sources.find((x) => x.source === "request") || {};
+    document.getElementById("evcard").innerHTML = `<div style="display:flex;justify-content:space-between"><span class="mono">legal_name</span><span class="badge ${esc(ln.outcome)}">${esc(ln.outcome)}</span></div>
+      <dl class="kv" style="margin-top:14px"><dt>Submitted</dt><dd>${esc(sub.value)}</dd><dt>Registry</dt><dd>${esc(reg.value)}</dd>
+      <dt>Source</dt><dd>${esc(reg.source)}</dd><dt>Field</dt><dd>${esc(reg.field)}</dd><dt>Record date</dt><dd>${esc(reg.record_date)}, ${esc(reg.date_basis)}</dd>
+      <dt>Raw</dt><dd>${esc(reg.raw_ref || "deleted when the job closed")}</dd></dl>`;
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>
