@@ -147,3 +147,6 @@ PAN, bank account, IFSC, phone and Aadhaar are masked in every report, evidence 
 
 ## Open-source credits
 Python standard library (sqlite3, difflib, tomllib); `requests` (Apache 2.0); `pytest` (MIT).
+
+## Licence
+MIT, see [LICENSE](LICENSE). The captured API responses and news excerpts in `tests/fixtures/` belong to their original sources and are not covered by it.
