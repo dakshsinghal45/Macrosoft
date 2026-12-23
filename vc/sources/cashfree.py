@@ -43,15 +43,21 @@ def locate(body):
 
 
 def provider_ok(body):
-    """True / False from an explicit success signal, or None when the response has none."""
+    """"ok", "invalid" (the identifier is not valid), "error" (the provider failed), or None when it does not say.
+
+    Only an explicit valid=false says the record does not exist. A general failure may be an outage,
+    so it must never become a rejection.
+    """
     if not isinstance(body, dict):
-        return False
-    for k in ("success", "valid", "flag"):
+        return "error"
+    if isinstance(body.get("valid"), bool):
+        return "ok" if body["valid"] else "invalid"
+    for k in ("success", "flag"):
         if isinstance(body.get(k), bool):
-            return body[k]
+            return "ok" if body[k] else "error"
     st = body.get("status")
     if isinstance(st, str) and st.upper() in ("SUCCESS", "FAILED", "FAILURE", "ERROR"):
-        return st.upper() == "SUCCESS"
+        return "ok" if st.upper() == "SUCCESS" else "error"
     return None
 
 
@@ -73,9 +79,11 @@ class CashfreeRegistry:
         ok = provider_ok(resp.body)
         record, prefix = locate(resp.body)
         fields = extract(record, prefix, spec)
-        if ok is False:
+        if ok in ("invalid", "error"):
             msg = resp.body.get("message") if isinstance(resp.body, dict) else None
-            return result(False, f"provider reported failure: {msg}", resp)
+            if ok == "invalid":
+                return result(False, f"provider reported the identifier as invalid: {msg}", resp)
+            return result(None, f"provider reported failure: {msg}", resp)
         if must_have not in fields:
             return result(None, f"malformed response: no {must_have} field", resp, fields)
         return result(True, "record retrieved", resp, fields)

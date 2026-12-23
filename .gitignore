@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+
+# Run data: holds submitted vendor details, registry responses and logs
+data/
+requests/demo.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/

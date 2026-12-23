@@ -73,6 +73,16 @@ def _contains_word(text, phrase):
     return bool(phrase) and re.search(r"(?<!\w)" + re.escape(phrase.lower()) + r"(?!\w)", text) is not None
 
 
+def _contains_term(text, term):
+    """An adverse term at the start of a word, so 'raid' matches 'raided' but not 'afraid'.
+
+    Terms of up to three letters must match the whole word, so 'FIR' does not match 'firm' or 'first'.
+    """
+    if len(term) <= 3:
+        return _contains_word(text, term)
+    return re.search(r"(?<!\w)" + re.escape(term.lower()), text) is not None
+
+
 # ---------- who, and what identifies them ----------
 
 def people_to_screen(v, ctx):
@@ -111,7 +121,9 @@ def second_identifiers_in(text, person, ids, enabled):
     """Which second identifiers appear in `text` (lower-cased). Returns labels like 'DIN 01234567'."""
     found = []
     if "company" in enabled:
-        found += [f"company '{c}'" for c in ids["company"] if c in text]
+        # A proprietor's GST legal name is the person's own name. It cannot confirm its own identity.
+        own_name = match.normalise(person.get("name"))
+        found += [f"company '{c}'" for c in ids["company"] if c != own_name and _contains_word(text, c)]
     if "din" in enabled and person.get("din") and person["din"] in text:
         found.append(f"DIN {person['din']}")
     if "city" in enabled:
@@ -180,7 +192,7 @@ def _screen_person(p, job_id, person, company, ids, query_terms, cutoff):
     ignored = expired = fetched = 0
     for i, r in enumerate(resp.body["results"]):
         text = " ".join(str(r.get(k, "")) for k in ("title", "snippet", "description")).lower()
-        if name.lower() not in text or not any(t.lower() in text for t in sc["adverse_terms"]):
+        if not _contains_word(text, name) or not any(_contains_term(text, t) for t in sc["adverse_terms"]):
             continue                             # not about this person, or not adverse
         if _is_ignored_source(r, sc):
             ignored += 1

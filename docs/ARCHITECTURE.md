@@ -1,6 +1,6 @@
 # Architecture
 
-Vendor Clearance Agent, v0.3. Drawn from the code: `main.py`, `vc/`, `config.toml`.
+Vendor Clearance Agent. Drawn from the code: `main.py`, `vc/`, `config.toml`.
 
 ## 1. System overview
 
@@ -102,8 +102,8 @@ flowchart TD
     E --> G["6 Lookalikes: similar name,<br/>different GSTIN and PAN"]
     G -->|hit| H3["HOLD"]
     G --> S["7 Screening: directors or proprietor,<br/>news sources only, dated passage"]
-    S -->|adverse hit, incl. namesake| H4["HOLD"]
-    S -->|search failed| U4["UNKNOWN"]
+    S -->|adverse news + second identifier| H4["HOLD"]
+    S -->|name-only match, or search failed| U4["UNKNOWN"]
     S --> V{"8 Verdict<br/>FAIL > HOLD > UNKNOWN<br/>all required checks PASS or NA"}
     V --> CL["CLEARED"]
     V --> RJ["REJECTED"]
@@ -128,7 +128,7 @@ stateDiagram-v2
     EXECUTING --> DONE: action ran (outbox file / vendor master row)
     EXECUTING --> FAILED: payload changed after approval,<br/>duplicate at activation, error
     EXECUTING --> EXECUTING: lease expired after kill,<br/>resume re-claims, target checked first
-    PENDING --> BLOCKED: dependency rejected
+    PENDING --> BLOCKED: dependency REJECTED / FAILED
     APPROVED --> BLOCKED: dependency REJECTED / FAILED
     DONE --> [*]
     FAILED --> [*]

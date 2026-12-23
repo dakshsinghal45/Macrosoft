@@ -37,8 +37,9 @@ def close_job(store, cfg, job_id, closed_by, note, by_policy=False):
     store.finish_step(job_id, "review", {"closed_by": closed_by, "note": note.strip(),
                                          "verdict": job["verdict"], "at": time.time()})
     store.set_job(job_id, status="CLOSED", closed_at=time.time())
-    store.redact_job(job_id, cfg["privacy"]["mask_fields"])
-    purged = purge_raw(cfg, job_id) if cfg["privacy"].get("purge_raw_after_close") else 0
+    purge = bool(cfg["privacy"].get("purge_raw_after_close"))
+    store.redact_job(job_id, cfg["privacy"]["mask_fields"], drop_responses=purge)
+    purged = purge_raw(cfg, job_id) if purge else 0
     return f"{job_id}: CLOSED by {closed_by} (verdict {job['verdict']} unchanged); request redacted, {purged} raw file(s) deleted"
 
 

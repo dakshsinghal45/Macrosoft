@@ -112,6 +112,7 @@ class Store:
         self.conn = sqlite3.connect(path, isolation_level=None, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA secure_delete=ON")       # overwrite redacted values, do not just unlink them
         self.conn.executescript(SCHEMA)
 
     @contextmanager
@@ -201,6 +202,13 @@ class Store:
     def cached_response(self, job_id, call_key):
         return self.conn.execute("SELECT * FROM responses WHERE job_id=? AND call_key=?", (job_id, call_key)).fetchone()
 
+    def supersede_responses(self, job_id, call_name):
+        """Stop serving cached responses of one call, so a re-check asks again. The rows stay for the audit trail."""
+        with self.tx() as c:
+            c.execute("""UPDATE responses SET call_key = call_key || ':superseded:' || ?
+                         WHERE job_id=? AND raw_ref LIKE ? AND call_key NOT LIKE '%:superseded:%'""",
+                      (time.time(), job_id, f"{job_id}-{call_name}%"))
+
     def record_response(self, job_id, call_key, call, body, http_status, raw_ref, retrieved_at, cost, ms, status,
                         entry_id=None):
         """Cache a response and settle its ledger row in ONE transaction, so a kill can never leave a
@@ -277,14 +285,30 @@ class Store:
             c.execute("UPDATE actions SET status=?, done_at=?, result=? WHERE action_key=?",
                       (status, time.time(), json.dumps(result), key))
 
-    def redact_job(self, job_id, fields):
-        """Mask personal fields in the stored request and action payloads once a job is closed."""
+    def redact_job(self, job_id, fields, drop_responses=False):
+        """Once a job is closed, mask personal fields everywhere the database holds them: the job's request,
+        its row in every batch that contains it, and its action payloads. With drop_responses the cached
+        API bodies are emptied too (their rows stay, so billed calls can still be counted)."""
+        from .intake import plan
         from .privacy import mask_obj
         with self.tx() as c:
             row = c.execute("SELECT request FROM jobs WHERE job_id=?", (job_id,)).fetchone()
             if row:
                 c.execute("UPDATE jobs SET request=? WHERE job_id=?",
                           (json.dumps(mask_obj(json.loads(row["request"]), fields)), job_id))
+            for b in c.execute("SELECT batch_id, request FROM batches").fetchall():
+                req = json.loads(b["request"])
+                rows = req["vendors"] if "vendors" in req else [req.get("vendor")]
+                mine = [j["row_index"] for j in plan(req, "")[1] if j["job_id"] == job_id]
+                mine += [r["row_index"] for r in c.execute(
+                    "SELECT row_index FROM jobs WHERE job_id=? AND batch_id=?", (job_id, b["batch_id"]))]
+                if not mine:
+                    continue
+                rows = [mask_obj(r, fields) if i in mine else r for i, r in enumerate(rows)]
+                req.update({"vendors": rows} if "vendors" in req else {"vendor": rows[0]})
+                c.execute("UPDATE batches SET request=? WHERE batch_id=?", (json.dumps(req), b["batch_id"]))
+            if drop_responses:
+                c.execute("UPDATE responses SET body='null' WHERE job_id=?", (job_id,))
             for a in c.execute("SELECT action_key, payload FROM actions WHERE job_id=?", (job_id,)).fetchall():
                 c.execute("UPDATE actions SET payload=? WHERE action_key=?",
                           (json.dumps(mask_obj(json.loads(a["payload"]), fields)), a["action_key"]))

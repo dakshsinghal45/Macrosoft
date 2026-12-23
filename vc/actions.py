@@ -15,18 +15,24 @@ activation is rejected or fails, the email is BLOCKED.
 
 Agents never contact real people: emails go to an outbox folder a teammate reads.
 """
-import fcntl
 import json
 import os
 import socket
 import time
 from contextlib import contextmanager
 
+try:
+    import fcntl
+except ImportError:                 # Windows
+    fcntl = None
+    import msvcrt
+
 from . import payout, vendor_master
 from .privacy import mask_obj
 from .store import hash_obj
 
 TERMINAL = ("DONE", "REJECTED", "FAILED", "BLOCKED")
+MIN_HASH_CHARS = 4                  # the console asks for four; fewer could be guessed
 
 
 def refresh_job_status(store, cfg, job_id):
@@ -34,9 +40,17 @@ def refresh_job_status(store, cfg, job_id):
     job = store.job(job_id)
     if acts and all(a["status"] in TERMINAL for a in acts) and job["status"] != "CLOSED":
         store.set_job(job_id, status="CLOSED", closed_at=time.time())
-        store.redact_job(job_id, cfg["privacy"]["mask_fields"])
-        if cfg["privacy"].get("purge_raw_after_close"):
+        purge = bool(cfg["privacy"].get("purge_raw_after_close"))
+        store.redact_job(job_id, cfg["privacy"]["mask_fields"], drop_responses=purge)
+        if purge:
             purge_raw(cfg, job_id)
+
+
+def block_dependents(store, key, why):
+    """Anything still waiting on an action that can no longer succeed will never run."""
+    for d in store.conn.execute("""SELECT action_key FROM actions WHERE depends_on=?
+                                   AND status IN ('PENDING', 'APPROVED')""", (key,)).fetchall():
+        store.finish_action(d["action_key"], "BLOCKED", {"reason": f"depends on {why} action {key}"})
 
 
 def purge_raw(cfg, job_id):
@@ -55,14 +69,12 @@ def decide(store, cfg, key, approve, reviewer, hash_prefix):
         return f"no action {key}"
     if reviewer.lower() not in [r.lower() for r in cfg["actions"]["reviewers"]]:
         return f"'{reviewer}' is not an authorised reviewer"
-    if not hash_prefix or not a["payload_hash"].startswith(hash_prefix):
+    if len(hash_prefix or "") < MIN_HASH_CHARS or not a["payload_hash"].startswith(hash_prefix):
         return "payload hash does not match what was shown; run 'pending' again and quote the current hash"
     if not store.decide_action(key, approve, reviewer, a["payload_hash"]):
         return f"action is {a['status']}, not PENDING"
     if not approve:
-        # anything depending on a rejected action can never run
-        for d in store.conn.execute("SELECT action_key FROM actions WHERE depends_on=? AND status='PENDING'", (key,)):
-            store.finish_action(d["action_key"], "BLOCKED", {"reason": f"depends on rejected action {key}"})
+        block_dependents(store, key, "rejected")
     refresh_job_status(store, cfg, a["job_id"])
     return f"{key}: {'APPROVED' if approve else 'REJECTED'} by {reviewer}"
 
@@ -70,11 +82,18 @@ def decide(store, cfg, key, approve, reviewer, hash_prefix):
 @contextmanager
 def file_lock(path):
     with open(path + ".lock", "w") as lf:
-        fcntl.flock(lf, fcntl.LOCK_EX)
+        if fcntl:
+            fcntl.flock(lf, fcntl.LOCK_EX)
+        else:
+            msvcrt.locking(lf.fileno(), msvcrt.LK_LOCK, 1)
         try:
             yield
         finally:
-            fcntl.flock(lf, fcntl.LOCK_UN)
+            if fcntl:
+                fcntl.flock(lf, fcntl.LOCK_UN)
+            else:
+                lf.seek(0)
+                msvcrt.locking(lf.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 class Executor:
@@ -110,12 +129,15 @@ class Executor:
             a = self.s.action(key)
             if a["approved_hash"] != hash_obj(json.loads(a["payload"])):
                 self.s.finish_action(key, "FAILED", {"reason": "payload changed after approval; re-approval needed"})
+                block_dependents(self.s, key, "failed")
                 refresh_job_status(self.s, self.cfg, a["job_id"]); continue
             try:
                 status, result = getattr(self, a["action_type"].lower())(key, json.loads(a["payload"]))
             except Exception as e:                              # never leave an action half-reported
                 status, result = "FAILED", {"reason": f"{type(e).__name__}: {e}"}
             self.s.finish_action(key, status, result)
+            if status == "FAILED":
+                block_dependents(self.s, key, "failed")
             self.log(f"action {a['action_type']} {key}: {status} {result}")
             done.append(key)
             refresh_job_status(self.s, self.cfg, a["job_id"])

@@ -9,6 +9,7 @@ Rules:
 """
 from .. import match
 from ..findings import F, FAIL, PASS, UNKNOWN
+from ..privacy import mask_value
 
 # (request field, format regex or None for GSTIN, label for messages)
 ID_FORMATS = (("gstin", None, "GSTIN"), ("pan", match.PAN_RE, "PAN"), ("cin", match.CIN_RE, "CIN"))
@@ -32,5 +33,6 @@ def run(p, job_id, vendor, problems):
             if state != "valid":
                 out.append(F("input", FAIL, f"submitted GSTIN {value} is {state}", [ev]))
         elif not regex.match(value):
-            out.append(F("input", FAIL, f"submitted {label} {value} is malformed", [ev]))
+            shown = mask_value(value) if field in p.cfg["privacy"]["mask_fields"] else value
+            out.append(F("input", FAIL, f"submitted {label} {shown} is malformed", [ev]))
     return out

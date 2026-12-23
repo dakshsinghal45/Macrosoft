@@ -119,6 +119,11 @@ class Caller:
                 billed = cost_inr if r.status_code < 400 else 0.0
                 ref = self.save_raw(job_id, call_name, body)
                 at = now_iso()
+                if r.status_code in (401, 402, 403):
+                    # A bad key or no credits says nothing about the vendor. Caching it would replay the
+                    # failure forever, even after the key is fixed.
+                    self.store.settle_cost(entry, f"HTTP_{r.status_code}", 0.0, ms)
+                    return self._finish(Resp(body, ref, at, url, r.status_code), call_name)
                 self.store.record_response(job_id, call_key, call_name, body, r.status_code, ref, at, billed, ms,
                                            "OK" if r.status_code < 400 else f"HTTP_{r.status_code}", entry_id=entry)
                 return self._finish(Resp(body, ref, at, url, r.status_code), call_name)

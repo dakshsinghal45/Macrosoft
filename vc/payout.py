@@ -90,7 +90,11 @@ class RazorpayX:
         items = self._req("GET", "/fund_accounts", params={"contact_id": contact_id}).get("items", [])
         for fa in items:
             ba = fa.get("bank_account") or {}
-            if ba.get("ifsc") == ifsc and str(ba.get("account_number", "")).endswith(account_number[-4:]):
+            found = str(ba.get("account_number", ""))
+            # Compare the whole number. Fall back to the last four digits only if the provider masks it.
+            same = found == account_number if found.isalnum() and "X" not in found.upper() \
+                else found[-4:] == account_number[-4:]
+            if ba.get("ifsc") == ifsc and same:
                 return fa
         return None
 

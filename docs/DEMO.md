@@ -10,19 +10,18 @@ lines quoted here are what the real CLI prints. The live run itself still needs 
 
 ## 0. Before the slot (10 minutes earlier)
 
-**Use only the v0.3 folder.** All commands run from it:
+All commands run from the repository root. `.env` must hold GST_API_KEY and CRUSTDATA_API_KEY:
 
 ```
-cd ~/Downloads/ff39fbd44e126e1f8fe55b226b02bb1d/vc-v0.3/vendor-clearance
 source .venv/bin/activate
-export $(cat .env | xargs)          # GST_API_KEY and CRUSTDATA_API_KEY must be set
-python3 -m pytest -q tests          # expect: 60 passed
+python3 -m pytest -q tests          # every test must pass
 ```
 
 **Reset to a clean state.** This deletes only data from earlier runs, and keeps the code and `.env`:
 
 ```
 rm -rf data/clearance.db* data/raw data/reports data/outbox data/logs
+mkdir -p data
 cp requests/vendor_master.sample.json data/vendor_master.json
 ```
 
@@ -114,7 +113,7 @@ python3 main.py execute
 python3 main.py costs
 ```
 Read out **Cost per cleared vendor** and **gross margin**, which are measured from the ledger, not estimated.
-> "Rs 400 per cleared vendor, below full-service verification firms. Our measured cost is Rs __.
+> "Rs 400 per cleared vendor, below full-service verification firms. Our measured cost is on the screen.
 > Every verdict is audit-ready, and when we cannot prove something, we say CANNOT VERIFY and name the
 > missing record."
 
@@ -164,4 +163,4 @@ Who answers what: A owns `caller.py`, `store.py`, `actions.py`, `payout.py`. B o
 | Crustdata error | Screening is `UNKNOWN`, so the vendor is CANNOT_VERIFY, never cleared. Same line as above. |
 | Ctrl+C pressed too late (batch finished) | Run `python3 main.py run requests/demo.json` again: it prints only the batch line and makes no new calls (the same batch is already decided), and `costs` is unchanged. Then show the kill on a fresh 2-row request with a new `request_id`. |
 | `resume` says `resuming 0 open job(s)` | The kill came after all jobs finished. Use the same fallback. |
-| Wrong folder / old version | `pwd` must end in `vc-v0.3/vendor-clearance`, and the tests must say 60 passed. |
+| Wrong folder / old version | Run from the repository root on the latest commit; all tests must pass. |

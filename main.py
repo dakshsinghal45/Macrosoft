@@ -92,6 +92,8 @@ def parse_args(argv):
     r = sub.add_parser("run")
     r.add_argument("request_file")
     r.add_argument("--native", action="store_true", help="the request is already in our own format: skip the [io.input] mapping")
+    r.add_argument("--delete-request", action="store_true",
+                   help="delete the request file once it is saved in the store (used by the console: it holds bank details)")
     for name in ("resume", "pending", "execute", "jobs", "costs"):
         sub.add_parser(name)
     for name in ("approve", "reject"):
@@ -124,6 +126,11 @@ def cmd_run(store, pipe, cfg, a, log):
         log(f"request rejected: {e}")
         sys.exit(1)
     store.create_batch(batch_id, req, jobs)              # every row is persisted before processing starts
+    if a.delete_request:
+        os.remove(a.request_file)
+    for j in jobs:                                       # a resubmitted row whose job is closed stays redacted
+        if store.job(j["job_id"])["status"] == "CLOSED":
+            store.redact_job(j["job_id"], cfg["privacy"]["mask_fields"])
     log(f"batch {batch_id}: {len(jobs)} vendor(s)")
     process(store, pipe, cfg, store.jobs(("NEW", "RUNNING"), batch_id), log)
     for j in jobs:                                       # rows already decided in an earlier run
@@ -161,6 +168,9 @@ def cmd_execute(store, pipe, cfg, a, log):
 
 
 def cmd_report(store, pipe, cfg, a, log):
+    if not store.job(a.job_id):
+        print(f"no job {a.job_id}; run 'python3 main.py jobs' to list them")
+        sys.exit(1)
     finish(store, cfg, a.job_id, log=log)
 
 
@@ -176,6 +186,9 @@ def cmd_results(store, pipe, cfg, a, log):
     if not batch_id:
         print("no batches yet")
         return
+    if not store.jobs(batch_id=batch_id):
+        print(f"no batch {batch_id}; run 'python3 main.py jobs' to list them")
+        sys.exit(1)
     path = io_formats.write_results(store, cfg, batch_id)
     print(open(path).read())
     log(f"results for batch {batch_id}: {path}")
@@ -199,7 +212,6 @@ def load_dotenv(path=".env"):
 
 def cmd_serve(store, pipe, cfg, a, log):
     from vc import web
-    load_dotenv()
     web.serve(cfg, a.config, a.host, a.port)
 
 
@@ -239,6 +251,7 @@ COMMANDS = {"run": cmd_run, "resume": cmd_resume, "pending": cmd_pending, "appro
 
 def main(argv=None):
     a = parse_args(argv)
+    load_dotenv()
     cfg = load_cfg(a.config)
     log = make_logger(cfg)
     if a.cmd in ("run", "resume", "approve", "reject", "execute", "close", "purge", "recheck"):   # commands that change state

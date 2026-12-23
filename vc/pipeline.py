@@ -99,8 +99,10 @@ class Pipeline:
 
     def recheck(self, job_id):
         """Re-decide a HELD / CANNOT_VERIFY job after missing data became available (for example the
-        vendor master was loaded). Only the decision steps re-run; registry and search responses come
-        from this job's cache, so nothing is billed again. Jobs with proposed actions are not re-opened."""
+        vendor master was loaded, or a registry came back). Decision steps re-run on this job's cached
+        responses, so an answer we already hold is never billed again. A registry lookup that gave no
+        answer (outage, bad key) is queried again, and billed if it succeeds.
+        Jobs with proposed actions are not re-opened."""
         job = self.s.job(job_id)
         if not job:
             raise ValueError(f"no job {job_id}")
@@ -109,6 +111,12 @@ class Pipeline:
         before = job["verdict"]
         self.log(f"[{job_id}] re-check requested (was {before}); re-running decision steps from cached responses")
         self.s.reset_steps(job_id, DECISION_STEPS, reason=f"re-check (was {before})")
+        for name in DATA_STEPS:
+            row = self.s.step(job_id, name)
+            saved = json.loads(row["result"]) if row and row["result"] else {}
+            if saved.get("exists") is None and not saved.get("skipped"):
+                self.s.reset_steps(job_id, (name,), reason="registry gave no answer; asking again")
+                self.s.supersede_responses(job_id, "kyb.gstin" if name == "gst" else "kyb.cin")
         self.s.set_job(job_id, status="RUNNING", verdict=None)
         return before, self.run_job(job_id)
 

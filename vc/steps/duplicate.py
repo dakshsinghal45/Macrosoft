@@ -69,7 +69,9 @@ def run(p, job_id, req):
     for row in p.s.conn.execute("SELECT job_id, request FROM jobs WHERE job_id!=?", (job_id,)):
         other = json.loads(row["request"])
         ov = other["vendor"]
-        same_submission = other.get("request_id") == req.get("request_id") and ov.get("vendor_id") == v.get("vendor_id")
+        # Only a shared request_id AND vendor_id mark a new version. Two rows that both lack them are not the same.
+        same_submission = (bool(req.get("request_id")) and bool(v.get("vendor_id"))
+                           and other.get("request_id") == req["request_id"] and ov.get("vendor_id") == v["vendor_id"])
         if same_submission:
             notes.append(f"supersedes earlier version {row['job_id']} of this submission")
             continue

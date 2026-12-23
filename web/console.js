@@ -230,7 +230,7 @@ async function viewReport(jobId, quiet) {
   const pend = d.pending.length;
   setShell({ nav: "reports", crumbs: `Clearance / <a href="#/reports">Reports</a> / <b>${esc(row.name)}</b>`,
     actions: `<a class="btn" href="/api/jobs/${esc(jobId)}/report.json">Download report JSON</a>
-      ${rep.status === "NEEDS_REVIEW" ? `<button class="btn" onclick="recheckJob('${esc(jobId)}')" title="Re-decide from cached responses after missing data was added (for example the vendor master). Nothing is billed again.">Re-check</button>
+      ${rep.status === "NEEDS_REVIEW" ? `<button class="btn" onclick="recheckJob('${esc(jobId)}')" title="Re-decide from cached responses after missing data was added (for example the vendor master). Only a registry lookup that gave no answer is billed again.">Re-check</button>
         <button class="btn" onclick="openClose('${esc(jobId)}')">Close after review</button>` : ""}
       ${pend ? `<a class="btn primary" href="#/approvals">Review ${pend} action${pend > 1 ? "s" : ""}</a>` : ""}` });
   const tab = store.get("vc.rtab", "trace");
@@ -420,7 +420,7 @@ window.openClose = (jobId) => {
 window.recheckJob = async (jobId) => {
   const r = await api(`/api/jobs/${encodeURIComponent(jobId)}/recheck`, { body: {} });
   if (!r.ok) return toast(r.message, true);
-  toast(`Re-check started (pid ${r.pid}); cached responses are reused, nothing is billed again`);
+  toast(`Re-check started (pid ${r.pid}); cached responses are reused, only an unanswered registry lookup is billed again`);
   setTimeout(() => route(true), 2500); setTimeout(() => route(true), 6000);
 };
 window.closeOverlay = () => { $("#overlay-root").innerHTML = ""; };

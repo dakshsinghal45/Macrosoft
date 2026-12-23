@@ -41,7 +41,7 @@ The "Known gaps" are stated on purpose: say them before a judge finds them.
 
 ## 4. Personal data: collect little, mask everywhere, delete on close
 - **Masked** in reports, evidence rows, reason text, the pending list and the outbox: PAN, bank account, IFSC, phone and Aadhaar (`config.toml [privacy].mask_fields`, `vc/privacy.py`).
-- **When a job closes**, the stored request and action payloads are redacted and the raw registry responses are deleted (`purge_raw_after_close = true`; `refresh_job_status()` in `vc/actions.py`).
+- **When a job closes**, the stored request and action payloads are redacted and the raw registry responses are deleted, on disk and in the database (`purge_raw_after_close = true`; `refresh_job_status()` in `vc/actions.py`).
 - **Jobs that need a person also close:** a reviewer closes a HELD or CANNOT VERIFY job with `main.py close <job> --by NAME --note ...`, which records who and why. `main.py purge` closes any such job left open longer than `retention_days` (30). Both trigger the same redaction (`vc/review.py`).
 - **The vendor master holds no usable bank account number:** activated vendors are stored with a keyed hash (HMAC-SHA256) plus the last 4 digits, so the duplicate check still works. IFSC and PAN are not stored (`vc/vendor_master.py`).
 - The payout action stores **only provider ids**, never the account number (`vc/payout.py`).
@@ -58,9 +58,10 @@ The "Known gaps" are stated on purpose: say them before a judge finds them.
 - Payout uses RazorpayX **test mode only**: a key that is not `rzp_test_` is refused in code before any call.
 
 ## Known gaps (say these yourself)
-| Gap | Why it matters | Fix (not built yet) |
+| Gap | Why it matters | Status or fix |
 |---|---|---|
-| Until a reviewer closes it (or 30 days pass), a HELD or CANNOT VERIFY job keeps its unmasked request and raw responses | The reviewer needs them to decide | Fixed: `close` and `purge` (`vc/review.py`). Retention is a config value |
+| Until a reviewer closes it (or 30 days pass), a HELD or CANNOT VERIFY job keeps its unmasked request and raw responses | The reviewer needs them to decide | Partly fixed: `close` and `purge` (`vc/review.py`). Retention is a config value |
+| `purge` covers only HELD and CANNOT VERIFY jobs. A job waiting for approval keeps its data until someone decides | An ignored approval keeps bank details indefinitely | Extend `purge` to stale approvals |
 | The hash key for bank accounts lives in `data/master_hash.key` (owner-only) or the `VENDOR_MASTER_HASH_KEY` env var | Anyone with the key and the file could test guesses | Production: a secrets manager |
 | Reviewer identity is a **CLI name** checked against a list | Not real authentication | Bind approvals to logged-in users (SSO) in production |
 | A **GSTIN contains the PAN** by design | We cannot mask the GSTIN without breaking the check | Stated in the README; the PAN field itself is masked |
@@ -73,11 +74,11 @@ The "Known gaps" are stated on purpose: say them before a judge finds them.
 > "The buyer is the procurement or compliance head of a mid-size 3PL that onboards tens to hundreds of
 > carriers a month. Today they use an analyst, or a verification firm charging Rs 500 to 5,000 per
 > vendor. We charge Rs 400 per cleared vendor and deliver a finished, audit-ready verdict, not raw
-> data. Our measured cost is Rs __ per cleared vendor, read live from our cost ledger. That is a gross
-> margin of Rs __ on every vendor."
+> data. In our one measured live run, clearing a vendor cost Rs 11 in API calls at our configured prices."
 
-**Fill the blanks from `python3 main.py costs` after 5–10 live runs.** Read the line
-*Cost per cleared vendor (all spend / vendors cleared)*. Never quote an estimate as measured.
+**That is one vendor, not an average.** Before quoting a margin, do 5 to 10 live runs and read the line
+*Cost per cleared vendor (all spend / vendors cleared)* from `python3 main.py costs`. Never quote an
+estimate as measured.
 
 ## Buyer and why they pay
 - **Who:** the procurement or compliance head at a mid-size Indian 3PL (Team Brief section 8).

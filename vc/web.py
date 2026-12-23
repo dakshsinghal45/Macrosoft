@@ -19,7 +19,6 @@ import mimetypes
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -423,10 +422,10 @@ class Console:
             return {"ok": False, "message": f"request rejected: {e}"}
         d = os.path.join(os.path.dirname(self.cfg["paths"]["db"]) or ".", "requests")
         os.makedirs(d, exist_ok=True)
-        path = os.path.join(d, f"console-{int(time.time())}.json")
+        path = os.path.join(d, f"console-{time.time_ns()}.json")
         with open(path, "w") as f:
             json.dump(body, f, indent=2)
-        pid = self._spawn(["run", path] + (["--native"] if native_format else []))
+        pid = self._spawn(["run", path, "--delete-request"] + (["--native"] if native_format else []))
         return {"ok": True, "pid": pid, "vendors": len(jobs), "file": path}
 
     def recheck(self, job_id):
@@ -450,7 +449,7 @@ class Console:
         p = self.procs.get(pid)
         if not p or p["popen"].poll() is not None:
             return {"ok": False, "message": f"process {pid} is not running"}
-        os.kill(pid, signal.SIGKILL)            # a real, unclean kill: no cleanup code runs
+        p["popen"].kill()                       # a real, unclean kill (SIGKILL): no cleanup code runs
         self.log()(f"process {pid} ({p['cmd']}) killed from the console")
         return {"ok": True, "message": f"process {pid} killed"}
 
@@ -477,6 +476,17 @@ class Console:
 
 # ---------- HTTP ----------
 
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+
+def _hostname(value):
+    """The host part of a Host header or an Origin, without the port."""
+    try:
+        return urlparse(value if "://" in value else f"//{value}").hostname
+    except ValueError:
+        return None
+
+
 def make_handler(console):
     class Handler(BaseHTTPRequestHandler):
         server_version = "VendorClearanceConsole/1"
@@ -494,6 +504,22 @@ def make_handler(console):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _refused(self):
+            """There is no login, so other websites open in the same browser must be kept out.
+
+            Host must be a loopback name (stops DNS rebinding), a sent Origin must match Host (stops
+            cross-site requests), and a POST must be JSON (a plain HTML form cannot send that).
+            Returns True after answering when the request is refused.
+            """
+            host, origin = self.headers.get("Host") or "", self.headers.get("Origin")
+            if _hostname(host) not in LOOPBACK or (origin and urlparse(origin).netloc != host):
+                self._json({"ok": False, "error": "refused", "message": "refused: not from this console"}, 403)
+                return True
+            if self.command == "POST" and self.headers.get_content_type() != "application/json":
+                self._json({"ok": False, "message": "refused: Content-Type must be application/json"}, 415)
+                return True
+            return False
 
         def _body(self):
             n = int(self.headers.get("Content-Length") or 0)
@@ -519,6 +545,8 @@ def make_handler(console):
             self.wfile.write(data)
 
         def do_GET(self):
+            if self._refused():
+                return
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             p = u.path.rstrip("/") or "/"
@@ -557,6 +585,8 @@ def make_handler(console):
                 return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
         def do_POST(self):
+            if self._refused():
+                return
             p = urlparse(self.path).path.rstrip("/")
             body = self._body()
             if body is None:
@@ -587,6 +617,8 @@ def make_handler(console):
 
 
 def serve(cfg, config_path, host="127.0.0.1", port=8765):
+    if host not in LOOPBACK:
+        raise SystemExit(f"refusing to serve on {host}: the console has no login, so it runs on this computer only")
     console = Console(cfg, config_path)
     httpd = ThreadingHTTPServer((host, port), make_handler(console))
     print(f"Reviewer console: http://{host}:{port}/  (console at /console). Ctrl+C to stop.")
