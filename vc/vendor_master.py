@@ -104,6 +104,32 @@ def same_id_field(cfg, row, vendor, field):
     return field if clean_id(row.get(field)) == vendor[field] else None
 
 
+def replace_bank(cfg, gstin, account, by, note, at):
+    """Record a changed bank account on the one row with this GSTIN. Returns (vendor_id, None) or (None, why not).
+
+    The old account's last four digits are kept, so the change can be traced. No account number is stored.
+    """
+    path = cfg["actions"]["vendor_master_path"]
+    rows, meta = load_master(cfg)
+    if rows is None:
+        return None, meta
+    found = [r for r in rows if isinstance(r, dict) and clean_id(r.get("gstin")) == gstin]
+    if len(found) != 1:
+        return None, f"expected one vendor with this GSTIN in the vendor master, found {len(found)}"
+    row = found[0]
+    if bank_matches(cfg, row, account):
+        return None, f"vendor {row.get('vendor_id')} already has this bank account"
+    old = row.get("bank_account_last4") or (clean_id(row.pop("bank_account", None)) or "")[-4:]
+    row.pop("bank_account", None)
+    row.setdefault("bank_changes", []).append({"previous_last4": old, "by": by, "note": note, "at": at})
+    row["bank_account_hash"], row["bank_account_last4"] = bank_hash(cfg, account), account[-4:]
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+    return row.get("vendor_id"), None
+
+
 def new_row(cfg, vendor, action_key):
     """The row written at activation: identifiers needed for later checks, no plain bank details."""
     row = {k: vendor.get(k) for k in ("vendor_id", "name", "gstin", "cin")}

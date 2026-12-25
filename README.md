@@ -6,6 +6,7 @@ Built for small contractors and manufacturers. Team Shopfloor, Claude Builder Cl
 
 - Product requirements: [docs/PRD.md](docs/PRD.md)
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- User guide, for the person who checks vendors: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
 - Input and output formats: [docs/IO_FORMAT.md](docs/IO_FORMAT.md)
 - What the tests prove and what was checked live: [docs/TESTING.md](docs/TESTING.md)
 - Hackathon demo script and ethics and finance notes: [docs/contextcon/](docs/contextcon/)
@@ -79,7 +80,9 @@ python3 main.py jobs
 python3 main.py costs                                     # measured cost per job and per cleared vendor
 python3 main.py results [batch_id]                        # the batch result file, data/results/<batch_id>.json
 python3 main.py close <job_id> --by daksh --note "..."     # close a reviewed HELD / CANNOT_VERIFY job; redacts its data
-python3 main.py purge                                     # close review jobs older than [privacy].retention_days
+python3 main.py accept-bank-change <job_id> --by daksh --note "..."   # save a known vendor's confirmed new account
+python3 main.py purge                                     # close undecided jobs older than [privacy].retention_days
+python3 main.py measure samples/answers.csv               # how many fields Claude reads correctly (docs/TESTING.md)
 python3 -m pytest -q tests
 ```
 Every progress line is also written to `data/logs/run.log` (timestamp and process id), so a kill on stage loses nothing.
@@ -90,6 +93,7 @@ Every progress line is also written to `data/logs/run.log` (timestamp and proces
 | `main.py` | CLI: one function per command |
 | `config.toml` | Every rule and limit. Its hash is the policy version stored on each job |
 | `vc/documents.py` | Reads GST certificates and cheques with Claude |
+| `vc/measure.py` | Compares Claude's reading with typed answers |
 | `vc/intake.py` | Validates the request, normalises identifiers once, binds job ids to the payload |
 | `vc/pipeline.py` | Runs the 9 steps in order; each step runs once per job and is replayed after a kill |
 | `vc/steps/` | One module per step: `input_check`, `duplicate`, `registry` (GST, CIN), `checks`, `lookalike`, `screening`, `verdict`, `propose` |
@@ -138,9 +142,9 @@ PAN, bank account, IFSC, phone and Aadhaar are masked in every report, evidence 
 - Only reviewers listed in `config.toml` can approve, and they must quote the payload hash they reviewed. (A CLI name is not strong identity; a production system would bind approval to authenticated users.)
 
 ## Known limits
-- When a person accepts a changed bank account, the vendor master must be updated by hand. There is no command for it yet.
 - The cost ledger does not include document reading: it happens before a job exists.
 - The payout action defaults to the outbox provider. RazorpayX test mode is built and tested against a fake; confirm its endpoints with one real test-mode call (`[payout].provider = "razorpayx"`, `rzp_test_` keys) before demoing it.
+- `gst_provider = "gstinapi"` is a cheaper pay-per-call option. It is built from the docs and not yet called live, and the provider may answer from its own cache, so its evidence carries no record date.
 - KnowYourGST was verified with two live calls on 22 Nov (a real GSTIN and a made-up one); both responses are test fixtures. Its not-found answer, "Invalid GST Number or GSTN servers are not responding", is ambiguous. A control lookup of a known-good GSTIN (`[sources.knowyourgst].control_gstin`) decides: if the control succeeds the vendor's GSTIN is REJECTED as not registered, citing both responses; otherwise it is CANNOT_VERIFY. This costs one extra call, only for that error.
 - Screening matches the person's name as written in the request or registry (Latin script). A Hindi article that names them only in Devanagari is not matched.
 - No live company registry (CIN) source is configured, so directors come from the request (labelled "applicant-supplied") unless the vendor is a proprietorship.

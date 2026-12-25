@@ -23,9 +23,22 @@ built from documentation, and which is synthetic, so nobody mistakes a passing t
 | News search | Results without a date, like live | Yes |
 | Article fetch | HTML pages dated by JSON-LD, like live | Yes |
 | Claude document reading | `FakeClaude` in `tests/test_documents_and_bank.py`, built from the API docs (read 23 Dec 2026) | **Documentation only.** Not called live yet, and not tried on real documents |
+| gstinapi (optional GST source) | `FakeGstinApi` in `tests/test_week1_tools.py`, built from the docs and OpenAPI file (read 25 Dec 2026) | **Documentation only.** Not called live |
 | RazorpayX | A stateful fake of contacts and fund accounts | **Documentation only.** Not called live; the default payout provider is the outbox |
 
 News screening and payouts are off in the shipped config. The tests turn them on so the code stays checked.
+
+## Measuring how well Claude reads documents
+
+The PRD target is at least 95% of fields correct on 20 samples.
+
+1. Collect documents, with each owner's permission. Put them in `samples/`, which git ignores. Never commit them.
+2. Copy `docs/answers.template.csv` to `samples/answers.csv`. Type the right answers from the paper, not from Claude's output.
+3. Run `python3 main.py measure samples/answers.csv`.
+
+The result separates **blank** (the user types it, slower but safe) from **wrong** (dangerous, because the user may not
+notice). Look at the wrong count first: 95% correct with 5% wrong account numbers is not good enough.
+Delete the samples when the measurement is done.
 
 ## Not bypasses
 

@@ -11,7 +11,9 @@
   python3 main.py jobs                           list jobs and their status
   python3 main.py costs                          measured cost per job and per cleared vendor
   python3 main.py close <job_id> --by NAME --note TEXT   close a reviewed HELD / CANNOT_VERIFY job (redacts data)
-  python3 main.py purge                          close review jobs older than the retention limit
+  python3 main.py accept-bank-change <job_id> --by NAME --note TEXT   save a known vendor's confirmed new account
+  python3 main.py purge                          close undecided jobs older than the retention limit
+  python3 main.py measure samples/answers.csv    compare Claude's reading with typed answers
   python3 main.py results [batch_id]             write and print the batch result file (config [io.output])
   python3 main.py recheck <job_id>              re-decide a held / cannot-verify job from cached responses
   python3 main.py serve                          reviewer console at http://127.0.0.1:8765 (loads .env)
@@ -29,7 +31,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
-from vc import costs, documents, intake, io_formats, report, review
+from vc import costs, documents, intake, io_formats, measure, report, review
 from vc.actions import Executor, decide, pending_view
 from vc.caller import Caller
 from vc.pipeline import Pipeline
@@ -112,7 +114,12 @@ def parse_args(argv):
     c.add_argument("job_id")
     c.add_argument("--by", required=True, help="reviewer name, must be listed in config.toml [actions].reviewers")
     c.add_argument("--note", required=True, help="what was reviewed and decided")
-    sub.add_parser("purge", help="close review jobs older than [privacy].retention_days")
+    ab = sub.add_parser("accept-bank-change", help="save a known vendor's new bank account after confirming it, and close the job")
+    ab.add_argument("job_id")
+    ab.add_argument("--by", required=True, help="reviewer name, must be listed in config.toml [actions].reviewers")
+    ab.add_argument("--note", required=True, help="how the change was confirmed with the vendor")
+    sub.add_parser("measure", help="measure how many fields Claude reads correctly").add_argument("answers_csv")
+    sub.add_parser("purge", help="close undecided jobs older than [privacy].retention_days")
     sub.add_parser("results", help="write and print the batch result file").add_argument("batch_id", nargs="?")
     sub.add_parser("recheck", help="re-decide a HELD / CANNOT_VERIFY job from cached responses (no re-billing)").add_argument("job_id")
     sv = sub.add_parser("serve", help="reviewer console in the browser (localhost only)")
@@ -264,17 +271,33 @@ def cmd_close(store, pipe, cfg, a, log):
         finish(store, cfg, a.job_id, quiet=True)          # re-save the report with the review recorded
 
 
+def cmd_accept_bank_change(store, pipe, cfg, a, log):
+    ok, msg = review.accept_bank_change(store, cfg, a.job_id, a.by, a.note)
+    log(msg)
+    if not ok:
+        sys.exit(1)
+    finish(store, cfg, a.job_id, quiet=True)
+
+
+def cmd_measure(store, pipe, cfg, a, log):
+    try:
+        print(measure.to_text(measure.run(cfg, a.answers_csv)))
+    except (OSError, ValueError) as e:
+        print(f"cannot measure: {e}")
+        sys.exit(1)
+
+
 def cmd_purge(store, pipe, cfg, a, log):
     msgs = review.purge_stale(store, cfg)
     for m in msgs:
         log(m)
     if not msgs:
-        log(f"nothing to purge: no review job older than {cfg['privacy'].get('retention_days', 30)} days")
+        log(f"nothing to purge: no undecided job older than {cfg['privacy'].get('retention_days', 30)} days")
 
 
 COMMANDS = {"read": cmd_read, "run": cmd_run, "resume": cmd_resume, "pending": cmd_pending, "approve": cmd_decide,
             "reject": cmd_decide, "execute": cmd_execute, "report": cmd_report, "jobs": cmd_jobs,
-            "costs": cmd_costs, "close": cmd_close, "purge": cmd_purge, "results": cmd_results, "serve": cmd_serve,
+            "costs": cmd_costs, "close": cmd_close, "accept-bank-change": cmd_accept_bank_change, "measure": cmd_measure, "purge": cmd_purge, "results": cmd_results, "serve": cmd_serve,
             "recheck": cmd_recheck}
 
 
@@ -283,7 +306,7 @@ def main(argv=None):
     load_dotenv()
     cfg = load_cfg(a.config)
     log = make_logger(cfg)
-    if a.cmd in ("run", "resume", "approve", "reject", "execute", "close", "purge", "recheck"):   # commands that change state
+    if a.cmd in ("run", "resume", "approve", "reject", "execute", "close", "accept-bank-change", "purge", "recheck"):   # commands that change state
         log(f"command: {' '.join(sys.argv[1:] if argv is None else argv)}")
     store, pipe = build(cfg, log=log)
     try:

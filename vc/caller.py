@@ -53,6 +53,7 @@ class Resp:
     def __init__(self, body, raw_ref, retrieved_at, source, http_status, cached=False):
         self.body, self.raw_ref, self.retrieved_at = body, raw_ref, retrieved_at
         self.source, self.http_status, self.cached = source, http_status, cached
+        self.live = True              # an adapter sets False when the provider may have served its own stored copy
 
 
 class Caller:

@@ -63,7 +63,6 @@ The "Known gaps" are stated on purpose: say them before a judge finds them.
 | Gap | Why it matters | Status or fix |
 |---|---|---|
 | Until a reviewer closes it (or 30 days pass), a HELD or CANNOT VERIFY job keeps its unmasked request and raw responses | The reviewer needs them to decide | Partly fixed: `close` and `purge` (`vc/review.py`). Retention is a config value |
-| `purge` covers only HELD and CANNOT VERIFY jobs. A job waiting for approval keeps its data until someone decides | An ignored approval keeps bank details indefinitely | Extend `purge` to stale approvals |
 | The hash key for bank accounts lives in `data/master_hash.key` (owner-only) or the `VENDOR_MASTER_HASH_KEY` env var | Anyone with the key and the file could test guesses | Production: a secrets manager |
 | Reviewer identity is a **CLI name** checked against a list | Not real authentication | Bind approvals to logged-in users (SSO) in production |
 | A **GSTIN contains the PAN** by design | We cannot mask the GSTIN without breaking the check | Stated in the README; the PAN field itself is masked |

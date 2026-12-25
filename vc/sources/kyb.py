@@ -7,7 +7,7 @@ exact JSON paths into it.
 Which provider answers which registry is chosen in config.toml:
 
     [sources.kyb]
-    gst_provider = "knowyourgst"   # "knowyourgst" | "cashfree" | "none"
+    gst_provider = "knowyourgst"   # "knowyourgst" | "gstinapi" | "cashfree" | "none"
     cin_provider = "none"          # "cashfree" | "none"
 
 "none" means no live source: nothing is called or billed, and the check
@@ -16,11 +16,13 @@ in vc/sources/ with gstin()/cin() returning the shape in registry_common.py,
 plus one line in PROVIDERS below.
 """
 from .cashfree import CashfreeRegistry
+from .gstinapi import GstinApi
 from .knowyourgst import KnowYourGST
 from .registry_common import not_configured
 
 PROVIDERS = {
     "cashfree": CashfreeRegistry,
+    "gstinapi": GstinApi,
     "knowyourgst": KnowYourGST,
 }
 

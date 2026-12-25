@@ -1,0 +1,3 @@
+file,kind,name,gstin,city,account_holder,bank_account,ifsc
+vendor1-gst.pdf,gst_certificate,,,,,,
+vendor1-cheque.jpg,cheque,,,,,,

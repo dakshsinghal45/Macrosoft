@@ -45,7 +45,7 @@ ignore_domains = ["reddit.com", "quora.com", "google.com", "twitter.com", "x.com
 
 [sources.kyb]
 # Which live source answers each registry (see vc/sources/kyb.py).
-#   gst_provider: "knowyourgst" | "cashfree" | "none"
+#   gst_provider: "knowyourgst" | "gstinapi" | "cashfree" | "none"
 #   cin_provider: "cashfree" | "none"   ("none" = no live company registry: CIN checks report CANNOT_VERIFY)
 gst_provider = "knowyourgst"
 cin_provider = "none"
@@ -62,6 +62,13 @@ api_key_env = "GST_API_KEY"
 # GSTIN and an outage. A control lookup of this known-good GSTIN tells them apart (one extra call, only then).
 # "" = no control: such GSTINs are always CANNOT_VERIFY. Default: Ministry of Railways, Kerala (verified live 22 Nov).
 control_gstin = "32AAAGM0289C1ZS"
+
+[sources.gstinapi]
+# Pay per call, no plan: 20 free credits, then Rs 0.50 a lookup (gstinapi.com/pricing, 25 Dec 2026).
+# Built from the docs, not yet called live. It may answer from its own cache, so its evidence carries no record date.
+base_url = "https://gstinapi.com"
+api_key_env = "GSTINAPI_KEY"
+cost_inr = 0.5
 
 [sources.cashfree]
 # The sandbox URL returns fixed test data (mock): never use it for a judged run.
@@ -92,7 +99,7 @@ api_key_env = "CRUSTDATA_API_KEY"
 outbox_dir = "data/outbox"                 # onboarding emails are written here; a teammate reads them
 vendor_master_path = "data/vendor_master.json"
 require_vendor_master = true               # a missing master file is CANNOT_VERIFY, never a clean duplicate check
-reviewers = ["daksh", "teammate-a", "teammate-b"]   # only these names can approve or reject
+reviewers = ["daksh", "utkarsh"]   # only these names can approve or reject
 lease_seconds = 60                         # an EXECUTING action is resumed only after its lease expires
 
 [payout]
@@ -112,7 +119,7 @@ max_attempts = 3                  # each attempt looks up first, so a retry neve
 [privacy]
 mask_fields = ["pan", "bank_account", "ifsc", "phone", "aadhaar"]
 purge_raw_after_close = true               # delete raw responses holding personal data when a job closes
-retention_days = 30                        # "main.py purge" closes review jobs older than this, redacting their data
+retention_days = 30                        # "main.py purge" closes undecided jobs older than this, redacting their data
 
 [paths]
 db = "data/clearance.db"

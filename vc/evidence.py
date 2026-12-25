@@ -52,6 +52,8 @@ class EvidenceWriter:
         value, path = value_and_path
         if date_claim:
             record_date, basis = to_iso_date(date_claim[0]), f"source field {date_claim[1]}"
+        elif not getattr(resp, "live", True):
+            record_date, basis = None, "the provider does not say whether this is a live record or its own stored copy"
         elif self.cfg["sources"]["kyb"].get("live_lookup_dates_record"):
             record_date, basis = resp.retrieved_at[:10], "live registry lookup: record as it stood at retrieval"
         else:

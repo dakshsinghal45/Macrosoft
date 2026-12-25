@@ -565,7 +565,7 @@ function estimate() {
     searches += v.directors.filter((d) => d.name.trim()).length;
   });
   const el = $("#vestimate");
-  if (el) el.innerHTML = `This run makes about <b>${gst}</b> GST lookup${gst === 1 ? "" : "s"} (KnowYourGST).` + (!form.screening ? "" : ` It also makes about <b>${searches}</b> news search${searches === 1 ? "" : "es"} (Crustdata credits). A proprietor is screened by the GST name even with no director listed.`);
+  if (el) el.innerHTML = `This run makes about <b>${gst}</b> GST lookup${gst === 1 ? "" : "s"}.` + (!form.screening ? "" : ` It also makes about <b>${searches}</b> news search${searches === 1 ? "" : "es"} (Crustdata credits). A proprietor is screened by the GST name even with no director listed.`);
 }
 
 function formToRequest() {
